@@ -251,3 +251,23 @@ html[data-theme="dark"] .checkout-result{color:#7ff0c5}
 50%{opacity:.83}100%{transform:translateX(8%) rotate(36deg) skewY(-24deg) scale(1.12);opacity:.92}}
 @media(max-width:750px){.theme-switch-text{display:none}.theme-switch{padding:11px}.aurora-sky i{filter:blur(59px);opacity:.48}}
 @media(prefers-reduced-motion:reduce){.hero::after,.aurora-sky i,.hero-art::before,.hero-art::after{animation:none!important}}
+
+/* Cuentas / tarjeta opcional y paneles de revisión crediticia. */
+.tier-guide{display:grid;gap:9px;margin:10px 0 16px}
+.tier-line{padding:12px 15px;background:linear-gradient(135deg,#153c4688,#39487a35);border:1px solid #9bdbcc30;border-radius:11px;display:flex;flex-direction:column;gap:4px}
+.tier-line strong{font-size:12px;color:#b2f6df}
+.tier-line span{font-size:11px;color:#aec4cc;line-height:1.6}
+.small-muted{font-size:11px;color:#97aebc;line-height:1.7}
+.product-mini-badge{font-size:10px;letter-spacing:.09em;padding:8px 12px;border-radius:20px;border:1px solid #64c5a84a;color:#93f1d4}
+.application-list{display:grid;gap:12px;margin-top:20px}
+.credit-record{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:16px;border:1px solid #80c8ac38;border-radius:12px;background:#162b3c66}
+.credit-record strong{display:block;font-size:13px}
+.credit-record span{display:block;font-size:11px;color:#a5bfcd;line-height:1.5;margin-top:5px}
+.credit-actions{display:flex;flex-wrap:wrap;gap:6px}
+.credit-actions button{font-size:11px;padding:10px 12px;white-space:nowrap}
+html[data-theme="light"] .tier-line{background:#f0f6f5}
+html[data-theme="light"] .tier-line strong{color:#215e59}
+html[data-theme="light"] .tier-line span,html[data-theme="light"] .credit-record span,html[data-theme="light"] .small-muted{color:#627982}
+html[data-theme="light"] .credit-record{background:#f8fbfa}
+html[data-theme="light"] .product-mini-badge{color:#205b50}
+@media(max-width:750px){.credit-record{align-items:start;flex-direction:column}.credit-actions{width:100%}.credit-actions button{flex:1}}
