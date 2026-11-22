@@ -168,7 +168,7 @@ app.get('/api/receipts/:reference',auth,guardPassword,async(req,res)=>{try{
  amount:centsToMoney(op.amount_cents),currency:'MXN',createdAt:op.created_at,status:'confirmed',
  destination:op.destination_label||null});
  }catch(e){err(res,e);}});
-registerPolar({app,pool,auth,guardPassword});
+registerPolar({app,pool,auth,guardPassword,throttle});
 registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move,verifyPolarCode});
 app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
 app.use(express.static(path.join(root,'public')));
