@@ -8,6 +8,7 @@ import {sha256,hashPassword,checkPassword,newToken,newTotpSecret,verifyTotp,pars
 import {registerVirtualBanking} from './lib/virtual-banking.js';
 import {registerPolar,verifyPolarCode} from './lib/polar.js';
 import {issueCard} from './lib/products.js';
+import {issueContract,registerContracts} from './lib/contracts.js';
 const {Pool}=pg;
 if(!process.env.DATABASE_URL)throw new Error('Configura DATABASE_URL antes de iniciar');
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSL==='true'?{rejectUnauthorized:true}:undefined,max:10});
@@ -123,10 +124,11 @@ app.post('/api/staff/customers',auth,role('staff'),guardPassword,async(req,res)=
    await c.query('INSERT INTO users(email,password_hash,role,customer_id,totp_secret,must_change_password) VALUES($1,$2,$3,$4,$5,true)',[e,hashPassword(temp),'client',customer,secret]);
    const acc='90'+String(BigInt('0x'+crypto.randomBytes(9).toString('hex'))%10000000000000000n).padStart(16,'0');
    const a=await c.query('INSERT INTO accounts(customer_id,account_no,kind) VALUES($1,$2,$3) RETURNING id,account_no',[customer,acc,accountKind]);
+   const contract=await issueContract(c,a.rows[0].id,req.user.id,kind==='personal'&&wantsCard==='yes'?(cardProduct||'base'):null);
    let debitCard=null;
    if(kind==='personal'&&wantsCard==='yes')debitCard=await issueCard(c,{accountId:a.rows[0].id,productCode:cardProduct||'base',actorId:req.user.id});
    await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'create_customer',$2)",[req.user.id,customer]);
-   return {customerId:customer,account:a.rows[0].account_no,card:debitCard};
+   return {customerId:customer,account:a.rows[0].account_no,card:debitCard,contract:{id:contract.id,folio:contract.folio,issuedAt:contract.issued_at}};
  });
  res.status(201).json({...result,email:e,temporaryPassword:temp,totpSecret:secret,totpUri:`otpauth://totp/BancoAurora:${encodeURIComponent(e)}?secret=${base32(Buffer.from(secret,'hex'))}&issuer=BancoAurora&digits=6&period=30`});
  }catch(e){err(res,e);}});
@@ -186,6 +188,7 @@ app.get('/api/receipts/:reference',auth,guardPassword,async(req,res)=>{try{
  destination:op.destination_label||null});
  }catch(e){err(res,e);}});
 registerPolar({app,pool,auth,guardPassword,throttle});
+registerContracts({app,pool,auth,guardPassword,role,tx});
 registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move,verifyPolarCode});
 app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
 app.use(express.static(path.join(root,'public')));
