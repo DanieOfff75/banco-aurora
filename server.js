@@ -108,7 +108,7 @@ app.get('/api/accounts',auth,guardPassword,async(req,res)=>{try{
 app.get('/api/operations',auth,guardPassword,async(req,res)=>{try{
  const limit=30;const filter=req.user.role==='client'?`AND (a.customer_id=$1)` : '';
  const args=req.user.role==='client'?[req.user.customer_id]:[];
- const r=await pool.query(`SELECT DISTINCT o.id,o.operation_type,o.description,o.amount_cents::text,o.destination_label,o.created_at FROM operations o JOIN postings p ON p.operation_id=o.id JOIN accounts a ON a.id=p.account_id WHERE true ${filter} ORDER BY o.created_at DESC LIMIT ${limit}`,args);
+ const r=await pool.query(`SELECT DISTINCT o.id,o.receipt_reference,o.operation_type,o.description,o.amount_cents::text,o.destination_label,o.created_at FROM operations o JOIN postings p ON p.operation_id=o.id JOIN accounts a ON a.id=p.account_id WHERE true ${filter} ORDER BY o.created_at DESC LIMIT ${limit}`,args);
  res.json(r.rows.map(x=>({...x,amount:m(x.amount_cents)})));
  }catch(e){err(res,e);}});
 app.post('/api/staff/customers',auth,role('staff'),guardPassword,async(req,res)=>{try{
