@@ -130,3 +130,15 @@ body.receipt-open{overflow:hidden}
 .receipt-buttons button{flex:1}
 @media(max-width:750px){.staff-tabs{margin-left:-4px;margin-right:-4px}.staff-tab{padding:12px;font-size:11px}.receipt-overlay{padding:10px 8px}.receipt-sheet{padding:12px;border-radius:14px}.receipt-ticket{padding:23px 16px}.ticket-amount{font-size:30px}.receipt-buttons{flex-direction:column}}
 @media(prefers-reduced-motion:reduce){.staff-panel{animation:none}}
+
+/* Clave Polar: sesión bancaria con autorización de cuatro dígitos */
+.polar-panel{border:1px solid #b9d9db;background:linear-gradient(145deg,#f8fffd,#f3f6fe);position:relative;overflow:hidden}
+.polar-panel:before{content:"";position:absolute;width:170px;height:170px;border-radius:50%;right:-70px;top:-80px;background:radial-gradient(circle,#8ce0c641,transparent 70%);pointer-events:none}
+.polar-panel .section-head{align-items:start}
+.polar-panel .section-head h3{margin:7px 0 0}
+.polar-panel>p{font-size:12px;line-height:1.7;color:#6d828b}
+.polar-status{font-size:11px;font-weight:800;padding:9px 12px;border-radius:18px;background:#e8f3ef;color:#286b64}
+.polar-panel input{max-width:450px}
+.polar-success{background:#e8f7f1;border:1px solid #c9ebe0;color:#1f6a55;padding:13px;border-radius:10px}
+#polarMessage{font-size:12px;color:#7f443f}
+@media(max-width:750px){.polar-panel .section-head{flex-wrap:wrap;gap:12px}}
