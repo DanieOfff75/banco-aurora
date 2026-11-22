@@ -2,6 +2,16 @@ import {configureReceipts} from './receipts.js';
 const $=s=>document.querySelector(s);const $$=s=>Array.from(document.querySelectorAll(s));
 let currentRole=null;let customerAccounts=[];let mustChange=false;
 let receiptUI=null;
+function setAuroraTheme(theme){
+ const value=theme==='light'?'light':'dark';
+ document.documentElement.dataset.theme=value;
+ const toggle=document.querySelector('#themeToggle');
+ if(toggle)toggle.innerHTML=value==='dark'?'☀️ <span class="theme-switch-text">Modo claro</span>':'🌙 <span class="theme-switch-text">Modo noche</span>';
+ try{localStorage.setItem('aurora-theme',value);}catch{}
+ const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=value==='dark'?'#080e1b':'#f7fafb';
+}
+$('#themeToggle').onclick=()=>setAuroraTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+setAuroraTheme(document.documentElement.dataset.theme);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(url,options={}){const r=await fetch('/api'+url,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...options});let d;try{d=await r.json()}catch{d={error:'Respuesta inesperada'}}if(!r.ok)throw Error(d.error||'Ocurrió un error');return d;}
 function notify(s){const x=$('#toast');x.textContent=s;x.classList.add('show');setTimeout(()=>x.classList.remove('show'),5000);}
@@ -14,6 +24,7 @@ function switchStaffSection(name){
  tabs.forEach(t=>{const active=t.dataset.staffSection===name;t.classList.toggle('active',active);t.setAttribute('aria-pressed',String(active));});
  $('.staff-panel').forEach(p=>{p.hidden=p.dataset.section!==name;});
  const legacy=$('#staffReceipt');if(legacy)legacy.hidden=true;
+ if(name==='credits'&&currentRole==='staff')refreshStaffCreditApplications();
 }
 $('.staff-tab').forEach(t=>t.onclick=()=>switchStaffSection(t.dataset.staffSection));
 function route(path,replace=false){if(replace)history.replaceState({},'',path);else history.pushState({},'',path);render();}
@@ -22,7 +33,7 @@ $('#loginNav').onclick=()=>route('/login');$('#heroLogin').onclick=()=>route('/l
 function formObject(form){return Object.fromEntries(new FormData(form));}
 $('#loginForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;$('#loginAlert').hidden=true;try{const u=await api('/login',{method:'POST',body:JSON.stringify({...formObject(form),portal:location.pathname==='/access/admin'?'staff':'client'})});currentRole=u.role;mustChange=u.must_change_password;const next=new URLSearchParams(location.search).get('returnTo');route(u.role==='client'&&/^\/checkout\/[0-9a-f-]{36}$/i.test(next||'')?next:u.role==='staff'?'/access/admin':'/app');form.reset();}catch(ex){showAlert('#loginAlert',ex.message);}finally{btn.disabled=false;}};
 $$('.logout').forEach(el=>el.onclick=async()=>{try{await api('/logout',{method:'POST',body:'{}'});}catch{}currentRole=null;route('/');});
-async function refreshCustomer(){try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;$('#customerEmail').textContent=me.email;$('#forcePassword').hidden=!mustChange;$('#transferPanel').hidden=mustChange;$('#historyPanel').hidden=mustChange;$('#accountsPanel').hidden=mustChange;$('#cardsPanel').hidden=mustChange;$('#polarPanel').hidden=mustChange;if(mustChange)return;const [accounts,ops]=await Promise.all([api('/accounts'),api('/operations')]);refreshCards();refreshPolarStatus();customerAccounts=accounts;$('#customerAccounts').innerHTML=accounts.map(a=>`<article class="account-tile"><div><small>${escape(a.legal_name)} · ${escape(a.kind)}</small><div class="account-identifier">Cuenta de ventanilla · ${escape(a.branch_account_no)}</div><div class="account-identifier">Cuenta interna · ${escape(a.account_no)}</div><div class="account-identifier">Interbancario Aurora · ${escape(a.interbank_demo_id)}</div><div class="account-identifier">Código de sucursal · ${escape(a.branch_route_demo)}</div><div class="account-identifier">Código internacional de Aurora (compartido) · ${escape(a.bic_demo)}</div></div><div><small>Saldo disponible · MXN</small><br><strong>$${Number(a.balance).toLocaleString('es-MX',{minimumFractionDigits:2})}</strong></div></article>`).join('')||'<p>No se encontraron cuentas</p>';$('#transferSource').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.account_no)}">${escape(a.account_no)}</option>`).join('');$('#customerHistory').innerHTML=ops.map(o=>`<div class="history-item"><div><strong>${escape(o.description)}</strong><small>${new Date(o.created_at).toLocaleString('es-MX')} · ${escape(o.operation_type)}</small></div><div class="history-actions"><b>${escape(o.amount)}</b>${o.receipt_reference?`<button type="button" class="receipt-history-button" data-receipt="${escape(o.receipt_reference)}">Abrir comprobante</button>`:''}</div></div>`).join('')||'<p>Aún no hay movimientos</p>';$('#customerHistory').querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>receiptUI.open(b.dataset.receipt).catch(e=>notify(e.message)));}catch(ex){notify(ex.message);}}
+async function refreshCustomer(){try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;$('#customerEmail').textContent=me.email;$('#forcePassword').hidden=!mustChange;$('#transferPanel').hidden=mustChange;$('#historyPanel').hidden=mustChange;$('#accountsPanel').hidden=mustChange;$('#cardsPanel').hidden=mustChange;$('#polarPanel').hidden=mustChange;$('#creditPanel').hidden=mustChange;if(mustChange)return;const [accounts,ops]=await Promise.all([api('/accounts'),api('/operations')]);refreshCards();refreshPolarStatus();refreshClientCreditApplications();customerAccounts=accounts;$('#customerAccounts').innerHTML=accounts.map(a=>`<article class="account-tile"><div><small>${escape(a.legal_name)} · ${escape(a.kind)}</small><div class="account-identifier">Cuenta de ventanilla · ${escape(a.branch_account_no)}</div><div class="account-identifier">Cuenta interna · ${escape(a.account_no)}</div><div class="account-identifier">Interbancario Aurora · ${escape(a.interbank_demo_id)}</div><div class="account-identifier">Código de sucursal · ${escape(a.branch_route_demo)}</div><div class="account-identifier">Código internacional de Aurora (compartido) · ${escape(a.bic_demo)}</div></div><div><small>Saldo disponible · MXN</small><br><strong>$${Number(a.balance).toLocaleString('es-MX',{minimumFractionDigits:2})}</strong></div></article>`).join('')||'<p>No se encontraron cuentas</p>';$('#transferSource').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.account_no)}">${escape(a.account_no)}</option>`).join('');$('#customerHistory').innerHTML=ops.map(o=>`<div class="history-item"><div><strong>${escape(o.description)}</strong><small>${new Date(o.created_at).toLocaleString('es-MX')} · ${escape(o.operation_type)}</small></div><div class="history-actions"><b>${escape(o.amount)}</b>${o.receipt_reference?`<button type="button" class="receipt-history-button" data-receipt="${escape(o.receipt_reference)}">Abrir comprobante</button>`:''}</div></div>`).join('')||'<p>Aún no hay movimientos</p>';$('#customerHistory').querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>receiptUI.open(b.dataset.receipt).catch(e=>notify(e.message)));}catch(ex){notify(ex.message);}}
 $('#reloadCustomer').onclick=refreshCustomer;
 async function refreshCards(){
  try{
@@ -95,7 +106,7 @@ $('#reloadStaff').onclick=refreshStaff;
 $('#issueCardForm').onsubmit=async e=>{
  e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;
  try{const r=await api('/staff/cards',{method:'POST',body:JSON.stringify(formObject(form))});
-  notify('Tarjeta virtual emitida para la cuenta. ID: '+r.cardId.slice(0,8));form.reset();
+  notify('Tarjeta '+r.productCode+' emitida · Score '+r.score);form.reset();
  }catch(e){notify(e.message);}finally{btn.disabled=false;}
 };
 $('#merchantForm').onsubmit=async e=>{
@@ -107,8 +118,75 @@ $('#merchantForm').onsubmit=async e=>{
  }catch(e){notify(e.message);}finally{btn.disabled=false;}
 };
 
-$('#customerForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;try{const r=await api('/staff/customers',{method:'POST',body:JSON.stringify(formObject(form))});const box=$('#newCredentials');box.hidden=false;box.innerHTML=`<strong>Cuenta creada: ${escape(r.account)}</strong><p>Entregar las credenciales solamente a su titular. Esta información se muestra una sola vez.</p><code>Usuario: ${escape(r.email)}</code><code>Contraseña temporal: ${escape(r.temporaryPassword)}</code><code>Semilla TOTP: ${escape(r.totpSecret)}</code><code>URI de autenticador: ${escape(r.totpUri)}</code>`;form.reset();notify('Cliente registrado');await refreshStaff();}catch(ex){notify(ex.message);}finally{btn.disabled=false;}};
-$('#depositForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;try{const r=await api('/staff/deposit',{method:'POST',body:JSON.stringify({...formObject(form),key:key()})});form.reset();await refreshStaff();await showReceipt(r.reference,'Depósito exitoso');}catch(ex){notify(ex.message);}finally{btn.disabled=false;}};
+// Productos y elegibilidad transparentes. Nunca ofrecen tarjeta automática a business.
+let cachedCardProducts=[];
+async function loadCardCatalog(){
+ try{
+  const result=await api('/card-products');
+  cachedCardProducts=result.products||[];
+  const tiers=$('#newCardTierGuide'),select=$('#staffCardProduct');
+  tiers.innerHTML=cachedCardProducts.map(p=>
+   '<div class="tier-line"><strong>'+escape(p.display_name)+'</strong><span>'+escape(p.description)+
+   ' · Score '+escape(p.min_score)+' · '+escape(p.min_age_days)+' días'+
+   (p.code==='base'?' · Disponible al abrir':' · Sujeto a evaluación')+'</span></div>').join('');
+  select.innerHTML=cachedCardProducts.map(p=>'<option value="'+escape(p.code)+'">'+escape(p.display_name)+'</option>').join('');
+ }catch(e){notify('No se pudo consultar el catálogo de tarjetas: '+e.message);}
+}
+const signup=$('#customerForm');
+function adjustSignupProducts(){
+ const kind=signup.elements.kind.value;
+ const box=$('#newDebitChoice');
+ const chosen=$('#newCardChoice');
+ if(kind==='business'){box.hidden=true;chosen.value='no';$('#newCardOptions').hidden=true;signup.elements.accountKind.value='business';}
+ else{box.hidden=false;if(signup.elements.accountKind.value==='business')signup.elements.accountKind.value='checking';
+ $('#newCardOptions').hidden=chosen.value!=='yes';}
+}
+signup.elements.kind.onchange=adjustSignupProducts;
+$('#newCardChoice').onchange=adjustSignupProducts;
+adjustSignupProducts();
+loadCardCatalog();
+$('#depositPurpose').onchange=()=>{
+ const inst=$('#depositPurpose').value==='ithla_cash_transfer';
+ $('#depositStaffOtp').hidden=!inst;const field=$('#depositStaffOtp input');
+ field.required=inst;if(!inst)field.value='';
+};
+async function refreshClientCreditApplications(){
+ try{
+  const items=await api('/credit/applications');
+  $('#customerCreditApplications').innerHTML=items.length?items.map(v=>
+   '<div class="credit-record"><strong>'+escape(v.requested)+' MXN</strong><span>'+escape(v.term_months)+' meses · '+escape(v.status)+'</span></div>').join('')
+   :'<p>No hay solicitudes de crédito pendientes.</p>';
+ }catch(e){notify(e.message);}
+}
+$('#creditApplyForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;
+ try{
+  const result=await api('/credit/applications',{method:'POST',body:JSON.stringify(formObject(form))});
+  form.reset();notify('Solicitud registrada para evaluación · Score de simulación '+result.score);await refreshClientCreditApplications();
+ }catch(err){notify(err.message);}finally{button.disabled=false;}
+};
+async function refreshStaffCreditApplications(){
+ try{
+  const records=await api('/credit/applications');
+  $('#staffCreditApplications').innerHTML=records.length?records.map(v=>
+   '<article class="credit-record"><div><strong>'+escape(v.legal_name)+'</strong><span>'+escape(v.requested)+' MXN · '+escape(v.term_months)+
+   ' meses · Score '+escape(v.score_at_application)+' · '+escape(v.status)+'</span></div>'+
+   (v.status==='pending'?'<div class="credit-actions"><button class="subtle" data-credit="'+escape(v.id)+'" data-decision="declined">Rechazar</button><button class="primary" data-credit="'+escape(v.id)+'" data-decision="approved">Aprobar revisión</button></div>':'')+'</article>').join('')
+   :'<p>Sin solicitudes de crédito.</p>';
+  $('#staffCreditApplications [data-credit]').forEach(btn=>btn.onclick=()=>decideCredit(btn.dataset.credit,btn.dataset.decision));
+ }catch(e){notify(e.message);}
+}
+$('#staffCreditReload').onclick=refreshStaffCreditApplications;
+async function decideCredit(id,decision){
+ const code=prompt('Código de seis dígitos del autenticador de sucursal');
+ if(!code)return;
+ try{
+  await api('/staff/credit/'+encodeURIComponent(id)+'/decision',{method:'POST',body:JSON.stringify({decision,code})});
+  notify('Decisión de solicitud registrada. No se desembolsaron fondos.');await refreshStaffCreditApplications();
+ }catch(e){notify(e.message);}
+}
+$('#customerForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;try{const r=await api('/staff/customers',{method:'POST',body:JSON.stringify(formObject(form))});const box=$('#newCredentials');box.hidden=false;box.innerHTML=`<strong>Cuenta creada: ${escape(r.account)}</strong><p>Entregar las credenciales solamente a su titular. Esta información se muestra una sola vez.</p><code>Usuario: ${escape(r.email)}</code><code>Contraseña temporal: ${escape(r.temporaryPassword)}</code><code>Semilla TOTP: ${escape(r.totpSecret)}</code><code>URI de autenticador: ${escape(r.totpUri)}</code>`;form.reset();adjustSignupProducts();notify(r.card?'Cuenta y tarjeta '+r.card.productCode+' registradas':'Cuenta abierta sin tarjeta');await refreshStaff();}catch(ex){notify(ex.message);}finally{btn.disabled=false;}};
+$('#depositForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;try{const r=await api('/staff/deposit',{method:'POST',body:JSON.stringify({...formObject(form),key:key()})});form.reset();await refreshStaff();await showReceipt(r.reference,r.institutionalCashDeposit?'Depósito institucional ITHLA confirmado':'Depósito exitoso');}catch(ex){notify(ex.message);}finally{btn.disabled=false;}};
 
 
 async function refreshCheckout(){
