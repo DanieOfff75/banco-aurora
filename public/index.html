@@ -14,17 +14,28 @@
 <div id="cardRevealDetails"></div><button type="button" class="subtle" id="hideCard">Ocultar datos</button></div>
 </section><section id="receiptPanel" class="panel" hidden><span class="eyebrow dark">COMPROBANTE DIGITAL</span><h3 id="receiptTitle">Movimiento registrado</h3><p>Referencia única para consultar este movimiento desde tu banca.</p><div class="receipt-reference" id="receiptReference"></div><button class="subtle" id="copyReceipt" type="button">Copiar referencia</button></section>
 <section class="panel"><h3>Verificar movimiento</h3><p>Consulta la referencia de una operación vinculada a tus cuentas.</p><form id="verifyReceiptForm" class="inline-form"><label>Referencia Aurora<input name="reference" pattern="AU-[A-Fa-f0-9]{32}" placeholder="AU-..." required></label><button class="primary" type="submit">Consultar movimiento</button></form><p class="receipt-status" id="verifyResult" role="status"></p></section></div></div></section>
-<section id="staffView" class="view portal" hidden><div class="portal-heading"><div><span class="eyebrow dark">OPERACIONES DE SUCURSAL</span><h2>Centro de atención</h2><p>Alta de clientes, apertura de cuentas y operaciones de ventanilla.</p></div><button class="subtle logout">Cerrar sesión</button></div><div class="staff-grid"><section class="panel"><h3>Alta de cliente</h3><form id="customerForm" class="two-col"><label>Tipo de persona<select name="kind" required><option value="personal">Persona física</option><option value="business">Persona moral / empresa</option></select></label><label>Tipo de cuenta<select name="accountKind"><option value="checking">Cuenta corriente</option><option value="savings">Cuenta de ahorro</option><option value="business">Cuenta empresarial</option></select></label><label class="full-row">Nombre completo o razón social<input name="legalName" minlength="5" required></label><label>Correo electrónico<input name="email" type="email" required></label><label>RFC (opcional)<input name="taxId" maxlength="20"></label><div class="full-row"><button class="primary" type="submit">Crear cliente y cuenta →</button></div></form><div class="credential-result" id="newCredentials" hidden></div></section><section class="panel"><h3>Depósito en ventanilla</h3><p>Registra una entrada de saldo de operación interna.</p><form id="depositForm"><label>Cuenta destino<input name="accountNo" required placeholder="Número de cuenta"></label><label>Monto (MXN)<input name="amount" required inputmode="decimal" placeholder="0.00"></label><button class="primary">Registrar depósito →</button></form></section></div><section id="staffReceipt" class="panel" hidden><h3 id="staffReceiptTitle">Movimiento registrado</h3><p>Referencia única para verificación de depósitos y pagos.</p><div class="receipt-reference" id="staffReceiptReference"></div></section><section class="staff-grid"><section class="panel"><h3>Emitir tarjeta virtual</h3>
+<section id="staffView" class="view portal" hidden><div class="portal-heading"><div><span class="eyebrow dark">OPERACIONES DE SUCURSAL</span><h2>Centro de atención</h2><p>Alta de clientes, apertura de cuentas y operaciones de ventanilla.</p></div><button class="subtle logout">Cerrar sesión</button></div><nav class="staff-tabs" aria-label="Operaciones internas de sucursal">
+<button type="button" class="staff-tab active" data-staff-section="registration" aria-pressed="true">👥 Registro</button>
+<button type="button" class="staff-tab" data-staff-section="deposits" aria-pressed="false">💵 Depósitos</button>
+<button type="button" class="staff-tab" data-staff-section="accounts" aria-pressed="false">🏦 Cuentas</button>
+<button type="button" class="staff-tab" data-staff-section="cards" aria-pressed="false">💳 Tarjetas</button>
+<button type="button" class="staff-tab" data-staff-section="credits" aria-pressed="false">📑 Créditos</button>
+<button type="button" class="staff-tab" data-staff-section="merchants" aria-pressed="false">🔗 Convenios</button>
+</nav><div class="staff-panel" data-section="registration"><section class="panel"><h3>Alta de cliente</h3><form id="customerForm" class="two-col"><label>Tipo de persona<select name="kind" required><option value="personal">Persona física</option><option value="business">Persona moral / empresa</option></select></label><label>Tipo de cuenta<select name="accountKind"><option value="checking">Cuenta corriente</option><option value="savings">Cuenta de ahorro</option><option value="business">Cuenta empresarial</option></select></label><label class="full-row">Nombre completo o razón social<input name="legalName" minlength="5" required></label><label>Correo electrónico<input name="email" type="email" required></label><label>RFC (opcional)<input name="taxId" maxlength="20"></label><div class="full-row"><button class="primary" type="submit">Crear cliente y cuenta →</button></div></form><div class="credential-result" id="newCredentials" hidden></div></section></div><div class="staff-panel" data-section="deposits" hidden><section class="panel"><h3>Depósito en ventanilla</h3><p>Registra una entrada de saldo de operación interna.</p><form id="depositForm"><label>Cuenta destino<input name="accountNo" required placeholder="Número de cuenta"></label><label>Monto (MXN)<input name="amount" required inputmode="decimal" placeholder="0.00"></label><button class="primary">Registrar depósito →</button></form></section></div><section id="staffReceipt" class="panel" hidden><h3 id="staffReceiptTitle">Movimiento registrado</h3><p>Referencia única para verificación de depósitos y pagos.</p><div class="receipt-reference" id="staffReceiptReference"></div></section><div class="staff-panel" data-section="cards" hidden><section class="panel"><h3>Emitir tarjeta virtual</h3>
 <form id="issueCardForm"><label>Número de cuenta interna o ventanilla<input name="accountNo" required></label>
 <label>Código de autenticador de sucursal<input name="code" inputmode="numeric" pattern="[0-9]{6}" required></label>
-<button class="primary" type="submit">Emitir tarjeta de débito virtual</button></form></section>
-<section class="panel"><h3>Vincular institución a cobros</h3>
+<button class="primary" type="submit">Emitir tarjeta de débito virtual</button></form></section></div>
+<div class="staff-panel" data-section="merchants" hidden><section class="panel"><h3>Vincular institución a cobros</h3>
 <p>Crea un convenio solo para cuentas existentes de Aurora. La clave secreta del convenio se mostrará una vez y deberá guardarse en el servidor de la institución.</p>
 <form id="merchantForm"><label>Identificador de convenio<input name="merchantKey" value="ITHLA" pattern="[A-Z0-9_-]{4,50}" required></label>
 <label>Institución destinataria<input name="displayName" value="Instituto Tecnológico e Histórico Latinoamericano" required></label>
 <label>Cuenta que recibirá los pagos<input name="accountNo" required></label>
 <label>Código de autenticador de sucursal<input name="code" pattern="[0-9]{6}" inputmode="numeric" required></label>
-<button class="primary" type="submit">Crear convenio autorizado</button></form><div id="merchantCredential" class="credential-result" hidden></div></section></section><section class="panel"><div class="section-head"><h3>Resumen de cuentas</h3><button class="subtle" id="reloadStaff">Actualizar ↻</button></div><div id="staffAccounts" class="staff-accounts"></div></section></section>
+<button class="primary" type="submit">Crear convenio autorizado</button></form><div id="merchantCredential" class="credential-result" hidden></div></section></div><div class="staff-panel" data-section="accounts" hidden><section class="panel"><div class="section-head"><h3>Resumen de cuentas</h3><button class="subtle" id="reloadStaff">Actualizar ↻</button></div><div id="staffAccounts" class="staff-accounts"></div></section></div>
+<div class="staff-panel" data-section="credits" hidden>
+<section class="panel"><h3>Créditos y financiamiento</h3>
+<p>La evaluación de solicitudes y los límites de crédito se desarrollarán sin afectar los depósitos y saldos de las cuentas de débito. Por ahora este apartado es informativo y no autoriza créditos ni genera deuda.</p></section></div>
+</section>
 <section id="setupView" class="view portal" hidden>
 <div class="portal-heading"><div><span class="eyebrow dark">ACTIVACIÓN INICIAL · SUCURSAL</span><h2>Configurar Banco Aurora</h2><p>Solo para crear el primer acceso administrativo. Esta página se deshabilita después de activarlo.</p></div></div>
 <div class="staff-grid">
@@ -52,4 +63,20 @@
 <label>Código del autenticador<input name="code" type="password" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="off" required></label></div>
 <button class="primary full" type="submit">Autorizar pago en Aurora</button></form>
 <div id="checkoutResult" class="checkout-result" role="status"></div>
-</div></section></main><footer><span>© 2026 Banco Aurora · Experiencia financiera digital</span><span>Entorno cerrado de operaciones simuladas: no procesa fondos reales ni conecta con redes de pago.</span></footer><div id="toast" aria-live="polite"></div><script type="module" src="/app.js"></script></body></html>
+</div></section></main><footer><section id="bankReceiptOverlay" class="receipt-overlay" hidden aria-label="Comprobante de operación">
+<div class="receipt-sheet">
+<div class="receipt-close-row"><span>COMPROBANTE DE OPERACIÓN</span><button type="button" class="subtle" id="receiptClose">✕ Cerrar</button></div>
+<div id="receiptTicket" class="receipt-ticket">
+<div class="ticket-brand">✦ BANCO AURORA</div>
+<div class="ticket-subtitle">Comprobante de movimiento · Banca virtual</div>
+<div class="ticket-dash"></div>
+<div class="ticket-status">✓ OPERACIÓN EXITOSA</div>
+<div class="ticket-amount" id="receiptAmount">$0.00 MXN</div>
+<div class="ticket-fields" id="receiptFields"></div>
+<div class="ticket-dash"></div>
+<div class="ticket-code" id="receiptCode"></div>
+<div class="ticket-note">Guarda esta referencia para consultar y verificar tu movimiento en Banco Aurora.</div>
+<div class="ticket-sim-label">Operación de entorno cerrado · Sin movimiento de fondos reales</div>
+</div>
+<div class="receipt-buttons"><button type="button" class="primary" id="receiptPdf">Guardar PDF / imprimir</button><button type="button" class="subtle" id="receiptPng">Guardar imagen PNG</button></div>
+</div></section><span>© 2026 Banco Aurora · Experiencia financiera digital</span><span>Entorno cerrado de operaciones simuladas: no procesa fondos reales ni conecta con redes de pago.</span></footer><div id="toast" aria-live="polite"></div><script type="module" src="/app.js"></script></body></html>
