@@ -162,7 +162,7 @@ app.get('/api/receipts/:reference',auth,guardPassword,async(req,res)=>{try{
  const r=await pool.query(`SELECT o.id,o.receipt_reference,o.operation_type,o.description,
   o.amount_cents::text,o.destination_label,o.created_at,o.actor_id,
   EXISTS(SELECT 1 FROM postings p JOIN accounts a ON a.id=p.account_id WHERE p.operation_id=o.id AND a.customer_id=$2) AS belongs
- FROM operations o WHERE o.receipt_reference=$1`,[reference,req.user.customer_id||null]);
+ FROM operations o WHERE upper(o.receipt_reference)=$1`,[reference,req.user.customer_id||null]);
  const op=r.rows[0];if(!op||req.user.role!=='staff'&&!op.belongs)fail('Comprobante no disponible',404);
  res.json({reference:op.receipt_reference,operationType:op.operation_type,description:op.description,
  amount:centsToMoney(op.amount_cents),currency:'MXN',createdAt:op.created_at,status:'confirmed',
