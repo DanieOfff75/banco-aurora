@@ -85,7 +85,7 @@ async function refreshCheckout(){
   const p=await api('/checkout/'+encodeURIComponent(id));
   $('#checkoutMerchant').textContent=p.merchant;
   $('#checkoutAmount').textContent='$'+Number(p.amount).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN';
-  $('#checkoutState').textContent=p.state==='authorized'?'Cobro confirmado':'Solicitud de pago pendiente';
+  $('#checkoutState').textContent=p.state==='authorized'?'Cobro confirmado':p.state==='expired'?'Solicitud vencida':'Solicitud de pago pendiente';
   $('#checkoutLoginNotice').hidden=currentRole==='client'||p.state!=='created';
   $('#checkoutForm').hidden=currentRole!=='client'||p.state!=='created';
  }catch(e){$('#checkoutResult').textContent=e.message;$('#checkoutForm').hidden=true;}
