@@ -14,7 +14,7 @@ function documentHtml(d){
  '. Esta carátula forma parte integral del presente convenio de simulación.</p></div>'+
  '<dl class="aurora-contract-grid">'+
  detail('Nombre o razón social',h.name)+detail('Tipo de titular',h.kind==='business'?'Persona moral':'Persona física')+
- detail('Correo de registro',h.email)+detail('Tipo de cuenta',kind(a.kind))+
+ detail('Correo de registro',h.email)+detail('RFC declarado',h.taxId||'No proporcionado')+detail('Tipo de cuenta',kind(a.kind))+
  detail('Cuenta de ventanilla',a.branchNumber)+detail('Cuenta interna',a.number)+
  detail('Interbancario de prueba',a.interbank)+detail('Código de sucursal',a.route)+
  detail('Identificador institucional ficticio',a.bic)+detail('Moneda de referencia',a.currency)+
