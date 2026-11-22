@@ -37,6 +37,12 @@ $('#passwordForm').onsubmit=async e=>{e.preventDefault();const el=e.currentTarge
 const key=()=>crypto.randomUUID().replace(/-/g,'');
 function showReceipt(reference,title){
  if(!reference){notify(title);return;}
+ if(currentRole==='staff'){
+  const box=$('#staffReceipt');box.hidden=false;
+  $('#staffReceiptTitle').textContent=title;$('#staffReceiptReference').textContent=reference;
+  box.scrollIntoView({behavior:'smooth',block:'center'});
+  return;
+ }
  const box=$('#receiptPanel');box.hidden=false;
  $('#receiptTitle').textContent=title;$('#receiptReference').textContent=reference;
  box.scrollIntoView({behavior:'smooth',block:'center'});
