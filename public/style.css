@@ -164,3 +164,90 @@ body.receipt-open{overflow:hidden}
 .transfer-proof .proof-row strong{color:#193d4e}
 .transfer-proof .proof-footer{padding:18px 27px;margin:0;background:#f2f7f9;color:#617987;text-align:left;font-size:10px}
 @media(max-width:750px){.transfer-proof .proof-brand{font-size:19px;padding:24px 18px 11px}.transfer-proof .proof-category{padding:0 18px 23px}.transfer-proof .proof-status{padding:22px 18px 0}.transfer-proof .proof-hero{padding:12px 18px 18px;font-size:31px}.transfer-proof .proof-rows{padding:0 18px 18px}.transfer-proof .proof-footer{padding:16px 18px}}
+
+/* AURORA NIGHTFALL V7 — ambient atmospheric UI, smooth and accessible. */
+html[data-theme="dark"]{--navy:#a7e7ec;--forest:#70e6bc;--gold:#e4cc9e;--cream:#111b31;--ink:#eaf2ff;--muted:#9bacc4;--line:#283650;color-scheme:dark;background:#060c19}
+html[data-theme="light"]{color-scheme:light;background:#f6f9fb}
+body{position:relative;isolation:isolate;transition:background .3s,color .3s}
+html[data-theme="dark"] body{background:#080e1d;color:#eaf2ff}
+html[data-theme="dark"] body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+ background:radial-gradient(ellipse 52% 34% at 75% 0%,#3f3a8970,transparent 80%),
+ radial-gradient(ellipse 52% 35% at 8% 8%,#0c8d7850,transparent 80%),
+ radial-gradient(ellipse 56% 40% at 55% 99%,#153f6b55,transparent 84%),#080e1d}
+.theme-switch{display:inline-flex;gap:7px;align-items:center;padding:10px 12px;border-radius:40px;border:1px solid #96e5d03d;
+ background:#12263dbd;color:#d6f7f3;font-size:12px;font-weight:800;transition:.2s}
+.theme-switch:hover{transform:translateY(-2px);box-shadow:0 0 20px #76dec329}
+html[data-theme="light"] .theme-switch{background:#eaf3f3;color:#24545a}
+html[data-theme="dark"] .header{background:#0a1425ef;border-bottom:1px solid #6fd3bb26;box-shadow:0 9px 34px #03101a50}
+html[data-theme="dark"] .brand{color:#def8f1}
+html[data-theme="dark"] .brand small,html[data-theme="dark"] .nav{color:#a6b8c7}
+html[data-theme="dark"] .nav a:hover{color:#88f6d5}
+html[data-theme="dark"] .subtle{color:#c6ece4}
+html[data-theme="dark"] .subtle:hover{background:#1e3b4d}
+html[data-theme="dark"] .portal,html[data-theme="dark"] .section{color:#eff9fa}
+html[data-theme="dark"] .panel,html[data-theme="dark"] .checkout-shell{
+ background:linear-gradient(137deg,#121d31f7,#141f32f9 64%,#171c3df2);
+ border:1px solid #96e4cf24;box-shadow:0 16px 42px #02061573}
+html[data-theme="dark"] .panel h3,html[data-theme="dark"] .panel h4,html[data-theme="dark"] .portal-heading h2{color:#f2ffff}
+html[data-theme="dark"] .panel p,html[data-theme="dark"] .portal-heading p,
+html[data-theme="dark"] .auth-panel>p,html[data-theme="dark"] .intro>p,
+html[data-theme="dark"] .service-grid p{color:#a5bad0}
+html[data-theme="dark"] .eyebrow.dark{color:#9ef4cf}
+html[data-theme="dark"] form label{color:#ccdfeb}
+html[data-theme="dark"] input,html[data-theme="dark"] select{
+ color:#f3faff;background:#0c1529;border:1px solid #476178;box-shadow:inset 0 1px 0 #ffffff08}
+html[data-theme="dark"] input::placeholder{color:#748fa5}
+html[data-theme="dark"] input:focus,html[data-theme="dark"] select:focus{border-color:#7aebd1;box-shadow:0 0 0 4px #4bcca01c}
+html[data-theme="dark"] .feature-strip{background:#0e192d;border-color:#27435d}
+html[data-theme="dark"] .feature-strip strong{color:#f0fbfa}
+html[data-theme="dark"] .service-grid article{background:linear-gradient(140deg,#12283a,#182038 70%);border:1px solid #87d6bd26;box-shadow:0 18px 40px #0005}
+html[data-theme="dark"] .service-grid article:nth-child(2){background:linear-gradient(140deg,#15273e,#262247)}
+html[data-theme="dark"] .service-grid article:nth-child(3){background:linear-gradient(140deg,#112f3b,#192d4d)}
+html[data-theme="dark"] .service-grid h3{color:#e5fff7}
+html[data-theme="dark"] .service-symbol{color:#76dfb9}
+html[data-theme="dark"] .auth-panel{color:#edf9ff}
+html[data-theme="dark"] .form-note,html[data-theme="dark"] .credential-result{
+ background:#122d36;border:1px solid #347e7847;color:#cee1dc}
+html[data-theme="dark"] .staff-tab{background:#17273b;color:#b9cbdb;border-color:#3c5066}
+html[data-theme="dark"] .staff-tab.active{background:linear-gradient(115deg,#17534b,#3d4d79);color:white;border-color:#6ddbb783}
+html[data-theme="dark"] .polar-panel{background:linear-gradient(145deg,#102e35,#1a2240);border-color:#54927f}
+html[data-theme="dark"] .polar-success{background:#163e36;color:#c0f9de;border-color:#419a80}
+html[data-theme="dark"] .polar-status{background:#153831;color:#b5f9d5}
+html[data-theme="dark"] .history-item{border-color:#2b3d50}
+html[data-theme="dark"] .history-item small,html[data-theme="dark"] .staff-account{color:#acc1d0}
+html[data-theme="dark"] .receipt-overlay .receipt-sheet{background:#13243b}
+html[data-theme="dark"] .receipt-history-button{background:#153c40;color:#b2fbe5}
+html[data-theme="dark"] .checkout-shell .checkout-order{border:1px solid #9ee9d730}
+html[data-theme="dark"] .account-identifier{color:#e0f4ee}
+html[data-theme="dark"] .card-reveal{background:#152f39;color:#e5f7ef;border-color:#407c77}
+html[data-theme="dark"] #cardRevealDetails{color:#d9f3eb}
+html[data-theme="dark"] footer{background:#050b17;color:#a3bed0}
+html[data-theme="dark"] .staff-account,html[data-theme="dark"] .history-item{border-color:#2e4255}
+html[data-theme="dark"] #setupTotpSecret{background:#1c3939;color:#dcffe7;border-color:#609f8c}
+html[data-theme="dark"] .checkout-result{color:#7ff0c5}
+.hero{overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+ background:radial-gradient(1px 1px at 6% 9%,#fff,transparent),radial-gradient(2px 2px at 87% 28%,#fff,transparent),
+ radial-gradient(1px 1px at 20% 62%,#fff,transparent),radial-gradient(2px 2px at 60% 87%,#fff,transparent);
+ background-size:170px 185px,220px 210px,275px 255px,350px 305px;opacity:.55}
+.hero::after{z-index:0;opacity:.8;inset:-20% -16% -38% 10%;filter:blur(50px);
+ background:conic-gradient(from 180deg at 54% 54%,transparent 0deg,#49fbc555 42deg,#a99cff72 64deg,transparent 108deg,#2be5c257 140deg,transparent 177deg,#a6a6ff42 230deg,transparent 260deg);
+ animation:polar-curtain 15s ease-in-out infinite alternate;mix-blend-mode:screen}
+.hero-art::before,.hero-art::after{animation:polar-wave 17s ease-in-out infinite alternate}
+.hero-art::after{animation-delay:-9s;animation-duration:23s}
+.aurora-sky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.aurora-sky i{position:absolute;display:block;width:76%;height:155%;top:-28%;left:38%;border-radius:45%;
+ background:linear-gradient(90deg,transparent 4%,#3affbe07 18%,#66ebc35c 40%,#7b8ffb70 63%,transparent 83%);
+ filter:blur(49px);transform:rotate(26deg) skewY(-18deg);opacity:.8;animation:polar-wave 13s ease-in-out infinite alternate}
+.aurora-sky i:nth-child(2){left:55%;width:66%;filter:blur(72px);animation-delay:-7s;animation-duration:19s;opacity:.54}
+.aurora-sky i:nth-child(3){left:15%;width:44%;filter:blur(62px);animation-delay:-12s;animation-duration:21s;opacity:.33}
+.hero-copy,.hero-art{z-index:1}
+.aurora-virtual-card{transition:transform .3s,box-shadow .3s}
+.aurora-virtual-card:hover{transform:translateY(-5px);box-shadow:0 24px 55px #38c0aa2a}
+.panel,.service-grid article{transition:border-color .25s,transform .25s}
+.panel:hover{border-color:#6cd9c25a}
+@keyframes polar-curtain{0%{transform:translateX(-8%) rotate(-12deg) scale(1);opacity:.44}50%{opacity:.76}100%{transform:translateX(8%) rotate(9deg) scale(1.12);opacity:.85}}
+@keyframes polar-wave{0%{transform:translateX(-10%) rotate(22deg) skewY(-12deg) scale(1);opacity:.42}
+50%{opacity:.83}100%{transform:translateX(8%) rotate(36deg) skewY(-24deg) scale(1.12);opacity:.92}}
+@media(max-width:750px){.theme-switch-text{display:none}.theme-switch{padding:11px}.aurora-sky i{filter:blur(59px);opacity:.48}}
+@media(prefers-reduced-motion:reduce){.hero::after,.aurora-sky i,.hero-art::before,.hero-art::after{animation:none!important}}
