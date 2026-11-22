@@ -69,6 +69,8 @@ CREATE TABLE IF NOT EXISTS public.payment_intents(
  UNIQUE(merchant_link_id,external_charge_ref)
 );
 ALTER TABLE public.payment_intents ADD COLUMN IF NOT EXISTS decline_reason text;
+ALTER TABLE public.payment_intents ADD COLUMN IF NOT EXISTS expires_at timestamptz NOT NULL DEFAULT (now()+interval '30 minutes');
+CREATE INDEX IF NOT EXISTS aurora_payment_intents_expiration_idx ON public.payment_intents(expires_at);
 ALTER TABLE public.payment_intents ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
 
 CREATE TABLE IF NOT EXISTS public.virtual_cards(
