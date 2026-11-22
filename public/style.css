@@ -286,3 +286,76 @@ html[data-theme="light"] .product-mini-badge{color:#205b50}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Contratos Aurora · expediente individual, visor nocturno y guardado A4. */
+.aurora-contract-list{border:1px solid #6fb7b34a}
+.contracts-list{display:grid;gap:12px;padding-top:12px}
+.aurora-contract-item{display:flex;justify-content:space-between;align-items:center;gap:15px;
+ border:1px solid #8ed8d53f;border-radius:15px;padding:17px;background:linear-gradient(110deg,#172a3c99,#24335d6b)}
+.aurora-contract-item>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.aurora-contract-item strong{font-size:13px}
+.aurora-contract-item small{font-size:11px;color:#b0cbd2;overflow-wrap:anywhere}
+.contract-mini{font-size:10px;font-weight:800;letter-spacing:.09em;color:#8ee9d2}
+.contract-state{font-size:10px;color:#f4d399;font-weight:700}
+.contract-state.is-accepted{color:#83e4bc}
+.contract-overlay[hidden]{display:none!important}
+.contract-overlay{position:fixed;inset:0;z-index:10000;background:#030916df;overflow:auto;padding:32px 12px;backdrop-filter:blur(9px)}
+.contract-shell{max-width:850px;margin:0 auto 36px;background:#0e1b2e;border:1px solid #8ec9c24c;
+ border-radius:20px;box-shadow:0 30px 90px #0009;overflow:hidden}
+.contract-actions{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;
+ padding:12px 17px;background:#0d1929eb;border-bottom:1px solid #548b8c60;backdrop-filter:blur(15px)}
+.contract-actions-title{font-size:12px;font-weight:800;letter-spacing:.08em;color:#d5faf1;margin-right:auto}
+.contract-document{padding:18px;background:#192638;max-height:none}
+.contract-document .aurora-contract-paper{max-width:790px;margin:auto;background:#fff;color:#1b2e41;
+ box-shadow:0 15px 60px #0003;font-family:Georgia,'Times New Roman',serif}
+.contract-document .contract-cover{padding:74px 46px;min-height:550px;display:flex;flex-direction:column;justify-content:center;
+ background:linear-gradient(130deg,#071323,#153f4b,#242c58);color:#fff}
+.contract-document .contract-brand{font:800 23px Arial,sans-serif;letter-spacing:.2em}
+.contract-document .contract-top-label{font:12px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#b6e8d9}
+.contract-document .contract-cover h1{font:700 36px Georgia,serif;line-height:1.16;margin:50px 0 16px}
+.contract-document .contract-cover-sub{font:18px Georgia,serif;color:#c6ebed}
+.contract-document .contract-folio{font:bold 13px Arial,sans-serif;margin-top:60px;padding-top:20px;border-top:1px solid #b8eadb66}
+.contract-document .contract-warning{border:1px solid #c9e9d47f;color:#d7f6e5;padding:14px;font:11px Arial,sans-serif;letter-spacing:.05em;margin-top:30px}
+.contract-document .contract-main{padding:42px}
+.contract-document .contract-kicker{font:700 11px Arial,sans-serif;color:#007a72;letter-spacing:.17em}
+.contract-document .contract-lead h2,.contract-document .contract-terms-title{color:#173f50;font-size:25px;margin:18px 0 12px}
+.contract-document .contract-lead p,.contract-document .contract-chapter p{font-size:13px;line-height:1.75;text-align:justify}
+.contract-document .aurora-contract-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin:22px 0}
+.contract-document .aurora-contract-detail{border-bottom:1px solid #d8e3e8;padding:9px 0;overflow-wrap:anywhere}
+.contract-document .aurora-contract-detail dt{font:10px Arial,sans-serif;color:#69808c;text-transform:uppercase;letter-spacing:.05em}
+.contract-document .aurora-contract-detail dd{margin:6px 0 0;font:600 12px Arial,sans-serif;color:#173f4a}
+.contract-document .contract-important{padding:16px;border-left:4px solid #0ca891;background:#eef8f7;margin:22px 0}
+.contract-document .contract-important strong{font:700 13px Arial,sans-serif;color:#165a54}
+.contract-document .contract-important p{font-size:12px;line-height:1.6;margin:8px 0}
+.contract-document .contract-terms-title{padding-top:30px}
+.contract-document .contract-chapter{margin:28px 0 20px}
+.contract-document .contract-chapter h3{font:700 16px Arial,sans-serif;color:#174f54;padding:10px 0;border-bottom:2px solid #8fd0c5}
+.contract-document .contract-clause{margin:18px 0}
+.contract-document .contract-clause h4{font:700 13px Arial,sans-serif;color:#132d3f;margin:0 0 6px}
+.contract-document .contract-clause p{margin:0;color:#263b47}
+.contract-document .contract-signatures{display:flex;gap:30px;margin:50px 0}
+.contract-document .contract-signatures>div{border-top:1px solid #5f8792;padding-top:14px;flex:1;font:10px Arial,sans-serif;line-height:1.7;color:#617e89}
+.contract-document .contract-signatures strong{color:#1c4651}
+.contract-document .contract-end{margin:45px 0 10px;text-align:center;color:#607786;font:10px Arial,sans-serif}
+.contract-accept{background:#14263a;padding:25px;border-top:1px solid #477e85}
+.contract-accept h3{color:#ddf4ef}.contract-accept p{font-size:12px;color:#b1cad5}
+.contract-accept label{display:block;font-size:12px;margin:14px 0;color:#d1e8eb}
+.contract-accept label input[type="checkbox"]{width:auto;vertical-align:middle;margin-right:7px}
+.contract-accept input:not([type="checkbox"]){display:block;margin-top:8px}
+html[data-theme="light"] .aurora-contract-item{background:#edf7f5}
+html[data-theme="light"] .aurora-contract-item small{color:#5f737a}
+@media(max-width:650px){
+ .contract-overlay{padding:0;backdrop-filter:none}
+ .contract-shell{border-radius:0;margin:0;min-height:100vh}
+ .contract-actions{flex-wrap:wrap;padding:12px}
+ .contract-actions-title{flex-basis:100%}
+ .contract-document{padding:8px}
+ .contract-document .contract-cover{padding:56px 23px;min-height:450px}
+ .contract-document .contract-cover h1{font-size:29px}
+ .contract-document .contract-main{padding:23px}
+ .contract-document .aurora-contract-grid{grid-template-columns:1fr}
+ .contract-document .contract-signatures{flex-direction:column}
+ .aurora-contract-item{flex-direction:column;align-items:stretch}
+ .aurora-contract-item button{align-self:flex-start}
+}
+@media(prefers-reduced-motion:reduce){.contract-overlay{backdrop-filter:none}}
