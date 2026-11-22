@@ -100,8 +100,8 @@ app.get('/api/me',auth,(req,res)=>res.json({email:req.user.email,role:req.user.r
 app.post('/api/password',auth,async(req,res)=>{try{const old=req.body?.oldPassword,updated=req.body?.newPassword;const r=await pool.query('SELECT password_hash FROM users WHERE id=$1',[req.user.id]);if(!checkPassword(old,r.rows[0].password_hash))fail('Contraseña anterior incorrecta',403);const hash=hashPassword(updated);await pool.query('UPDATE users SET password_hash=$1,must_change_password=false WHERE id=$2',[hash,req.user.id]);res.json({ok:true});}catch(e){err(res,e);}});
 app.get('/api/accounts',auth,guardPassword,async(req,res)=>{try{
  const customer=req.user.role==='client'?req.user.customer_id:null;
- const query=customer?`SELECT a.id,a.account_no,a.kind,a.status,a.currency,c.legal_name,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN postings p ON p.account_id=a.id WHERE a.customer_id=$1 GROUP BY a.id,c.legal_name ORDER BY a.created_at DESC`:
- `SELECT a.id,a.account_no,a.kind,a.status,a.currency,c.legal_name,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN postings p ON p.account_id=a.id GROUP BY a.id,c.legal_name ORDER BY a.created_at DESC LIMIT 100`;
+ const query=customer?`SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.kind,a.status,a.currency,c.legal_name,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN postings p ON p.account_id=a.id WHERE a.customer_id=$1 GROUP BY a.id,c.legal_name ORDER BY a.created_at DESC`:
+ `SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.kind,a.status,a.currency,c.legal_name,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN postings p ON p.account_id=a.id GROUP BY a.id,c.legal_name ORDER BY a.created_at DESC LIMIT 100`;
  const r=await pool.query(query,customer?[customer]:[]);res.json(r.rows.map(x=>({...x,balance:m(x.balance)})));
  }catch(e){err(res,e);}});
 app.get('/api/operations',auth,guardPassword,async(req,res)=>{try{
@@ -127,15 +127,15 @@ app.post('/api/staff/customers',auth,role('staff'),guardPassword,async(req,res)=
  }catch(e){err(res,e);}});
 function base32(buf){const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,val=0,out='';for(const b of buf){val=(val<<8)|b;bits+=8;while(bits>=5){out+=alphabet[(val>>>(bits-5))&31];bits-=5;}}if(bits)out+=alphabet[(val<<(5-bits))&31];return out;}
 async function move(c,{actor,kind,amount,from,to,description,destination,key}){
- const existing=await c.query('SELECT id FROM operations WHERE actor_id=$1 AND idempotency_key=$2',[actor,key]);if(existing.rows.length)return {operationId:existing.rows[0].id,repeat:true};
+ const existing=await c.query('SELECT id,receipt_reference FROM operations WHERE actor_id=$1 AND idempotency_key=$2',[actor,key]);if(existing.rows.length)return {operationId:existing.rows[0].id,reference:existing.rows[0].receipt_reference,repeat:true};
  const ids=[from,to].filter(Boolean).sort();for(const id of ids)await c.query('SELECT id FROM accounts WHERE id=$1 FOR UPDATE',[id]);
  if(from){const f=await c.query('SELECT id,status,customer_id FROM accounts WHERE id=$1',[from]);if(!f.rows[0]||f.rows[0].status!=='active')fail('Cuenta origen no disponible');
   const bal=await c.query('SELECT COALESCE(sum(amount_cents),0)::text AS total FROM postings WHERE account_id=$1',[from]);if(BigInt(bal.rows[0].total)<amount)fail('Saldo insuficiente');}
  if(to){const t=await c.query('SELECT status FROM accounts WHERE id=$1',[to]);if(!t.rows[0]||t.rows[0].status!=='active')fail('Cuenta destino no disponible');}
- const op=await c.query('INSERT INTO operations(actor_id,operation_type,idempotency_key,amount_cents,description,destination_label) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',[actor,kind,key,amount.toString(),description,destination||null]);const id=op.rows[0].id;
+ const op=await c.query('INSERT INTO operations(actor_id,operation_type,idempotency_key,amount_cents,description,destination_label) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,receipt_reference',[actor,kind,key,amount.toString(),description,destination||null]);const id=op.rows[0].id;
  const postings=kind==='deposit'?[[to,null,amount],[null,'cash_sim',-amount]]:kind==='internal'?[[from,null,-amount],[to,null,amount]]:[[from,null,-amount],[null,'external_sim',amount]];
  for(const [account,bucket,n] of postings)await c.query('INSERT INTO postings(operation_id,account_id,clearing_bucket,amount_cents) VALUES($1,$2,$3,$4)',[id,account,bucket,n.toString()]);
- await c.query('INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,$2,$3)',[actor,kind,id]);return {operationId:id,repeat:false};
+ await c.query('INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,$2,$3)',[actor,kind,id]);return {operationId:id,reference:op.rows[0].receipt_reference,repeat:false};
 }
 app.post('/api/staff/deposit',auth,role('staff'),guardPassword,async(req,res)=>{try{
  const a=await pool.query('SELECT id FROM accounts WHERE account_no=$1',[req.body?.accountNo]);if(!a.rows[0])fail('Cuenta no encontrada');
@@ -152,6 +152,19 @@ app.post('/api/transfer',auth,role('client'),guardPassword,async(req,res)=>{try{
  if(external){if(!/^[0-9]{16,18}$/.test(String(toAccount||''))||String(destinationBank).length>50)fail('Datos de destino inválidos');}
  else{const t=await pool.query('SELECT id FROM accounts WHERE account_no=$1',[toAccount]);if(!t.rows[0])fail('Cuenta destino no encontrada');targetId=t.rows[0].id;if(targetId===f.rows[0].id)fail('Origen y destino deben ser diferentes');}
  const r=await tx(c=>move(c,{actor:req.user.id,kind:external?'external':'internal',from:f.rows[0].id,to:targetId,amount:parseCents(amount),description:String(description||'Transferencia'),destination:external?`${destinationBank} · ${toAccount}`:toAccount,key}));res.json(r);
+ }catch(e){err(res,e);}});
+// Verified operation details are private: staff or an owner of a posted account only.
+app.get('/api/receipts/:reference',auth,guardPassword,async(req,res)=>{try{
+ const reference=String(req.params.reference||'').trim().toUpperCase();
+ if(!/^AU-[0-9A-F]{32}$/.test(reference))fail('Referencia inválida');
+ const r=await pool.query(`SELECT o.id,o.receipt_reference,o.operation_type,o.description,
+  o.amount_cents::text,o.destination_label,o.created_at,o.actor_id,
+  EXISTS(SELECT 1 FROM postings p JOIN accounts a ON a.id=p.account_id WHERE p.operation_id=o.id AND a.customer_id=$2) AS belongs
+ FROM operations o WHERE o.receipt_reference=$1`,[reference,req.user.customer_id||null]);
+ const op=r.rows[0];if(!op||req.user.role!=='staff'&&!op.belongs)fail('Comprobante no disponible',404);
+ res.json({reference:op.receipt_reference,operationType:op.operation_type,description:op.description,
+ amount:centsToMoney(op.amount_cents),currency:'MXN',createdAt:op.created_at,status:'confirmed',
+ destination:op.destination_label||null});
  }catch(e){err(res,e);}});
 app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
 app.use(express.static(path.join(root,'public')));
