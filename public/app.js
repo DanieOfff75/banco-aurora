@@ -18,15 +18,15 @@ function notify(s){const x=$('#toast');x.textContent=s;x.classList.add('show');s
 function showAlert(selector,message){const x=$(selector);x.hidden=false;x.textContent=message;}
 function showView(name){$$('.view').forEach(el=>el.hidden=true);$('#'+name+'View').hidden=false;window.scrollTo(0,0);}
 function switchStaffSection(name){
- const tabs=$('.staff-tab');
+ const tabs=$$('.staff-tab');
  const allowed=tabs.map(x=>x.dataset.staffSection);
  if(!allowed.includes(name))name='registration';
  tabs.forEach(t=>{const active=t.dataset.staffSection===name;t.classList.toggle('active',active);t.setAttribute('aria-pressed',String(active));});
- $('.staff-panel').forEach(p=>{p.hidden=p.dataset.section!==name;});
+ $$('.staff-panel').forEach(p=>{p.hidden=p.dataset.section!==name;});
  const legacy=$('#staffReceipt');if(legacy)legacy.hidden=true;
  if(name==='credits'&&currentRole==='staff')refreshStaffCreditApplications();
 }
-$('.staff-tab').forEach(t=>t.onclick=()=>switchStaffSection(t.dataset.staffSection));
+$$('.staff-tab').forEach(t=>t.onclick=()=>switchStaffSection(t.dataset.staffSection));
 function route(path,replace=false){if(replace)history.replaceState({},'',path);else history.pushState({},'',path);render();}
 function render(){const p=location.pathname;if(/^\/checkout\/[0-9a-f-]{36}$/i.test(p)){showView('checkout');refreshCheckout();return;}if(p==='/setup'){showView('setup');verifySetupAvailable();return;}if(p==='/access/admin'){if(currentRole==='staff'){showView('staff');switchStaffSection('registration');refreshStaff();}else{showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL DE SUCURSAL';$('#loginTitle').textContent='Acceso de operadores';}}else if(p==='/app'){if(currentRole==='client'){showView('customer');refreshCustomer();}else{showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL';$('#loginTitle').textContent='Ingresa a tu cuenta';}}else if(p==='/login'){showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL';$('#loginTitle').textContent='Ingresa a tu cuenta';}else showView('home');}
 $('#loginNav').onclick=()=>route('/login');$('#heroLogin').onclick=()=>route('/login');$$('[data-route]').forEach(el=>el.onclick=()=>route(el.dataset.route));window.addEventListener('popstate',render);
@@ -173,7 +173,7 @@ async function refreshStaffCreditApplications(){
    ' meses · Score '+escape(v.score_at_application)+' · '+escape(v.status)+'</span></div>'+
    (v.status==='pending'?'<div class="credit-actions"><button class="subtle" data-credit="'+escape(v.id)+'" data-decision="declined">Rechazar</button><button class="primary" data-credit="'+escape(v.id)+'" data-decision="approved">Aprobar revisión</button></div>':'')+'</article>').join('')
    :'<p>Sin solicitudes de crédito.</p>';
-  $('#staffCreditApplications [data-credit]').forEach(btn=>btn.onclick=()=>decideCredit(btn.dataset.credit,btn.dataset.decision));
+  $$('#staffCreditApplications [data-credit]').forEach(btn=>btn.onclick=()=>decideCredit(btn.dataset.credit,btn.dataset.decision));
  }catch(e){notify(e.message);}
 }
 $('#staffCreditReload').onclick=refreshStaffCreditApplications;
