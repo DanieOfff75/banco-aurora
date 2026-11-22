@@ -5,3 +5,94 @@
 .setup-secret{display:block;padding:16px;background:#ecf5f0;color:#143b36;font:700 16px ui-monospace,Consolas,monospace;letter-spacing:.08em;word-break:break-all;border:1px solid #c6ddd1;border-radius:9px;margin:10px 0 18px;user-select:all}
 #setupView .panel{min-width:0}#setupView .alert{max-width:840px}
 #setupView input[type=password]{font-size:16px}
+
+/* AURORA BOREAL · sistema visual V3: azul de medianoche, verde polar,
+   violeta atmosférico y acentos oro pálido. Sin recursos gráficos externos. */
+:root{--navy:#0d2338;--forest:#1a615e;--gold:#e3cba2;--cream:#f7f9fb;--ink:#1a3142;--muted:#677e8e;--line:#dbe6ec}
+body{background:#f6f9fb}
+.header{background:#fdfefeeb;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom-color:#dbe7e940}
+.brand-icon{background:linear-gradient(140deg,#0b2c43 10%,#155d5c 65%,#6b6ab2 100%);border:1px solid #d9c3a4;color:#f1d8a9;box-shadow:0 6px 19px #0b3d5038;transform:rotate(-8deg)}
+.brand strong{letter-spacing:.29em}
+.header-actions .primary{background:linear-gradient(130deg,#0d334b,#14565a)}
+.hero{
+ background:linear-gradient(125deg,#08172b 0%,#0e2b3e 46%,#143e47 78%,#162c4b 100%);
+ position:relative;isolation:isolate;min-height:600px
+}
+.hero:before{
+ content:'';position:absolute;inset:0;opacity:.46;pointer-events:none;
+ background-image:radial-gradient(1px 1px at 8% 12%,#fff,transparent),radial-gradient(2px 2px at 27% 64%,#fff,transparent),
+ radial-gradient(1px 1px at 72% 22%,#fff,transparent),radial-gradient(2px 2px at 94% 37%,#fff,transparent),
+ radial-gradient(1px 1px at 44% 83%,#fff,transparent),radial-gradient(1px 1px at 63% 76%,#fff,transparent);
+ background-size:240px 230px,310px 230px,350px 300px,410px 320px,280px 380px,190px 250px;
+}
+.hero:after{content:'';position:absolute;inset:-42% -25% 3% 35%;pointer-events:none;z-index:-1;
+ background:conic-gradient(from 240deg at 65% 62%,transparent 0deg,#40d7a861 37deg,#8c97f177 55deg,#bda8f052 77deg,transparent 107deg,#40d7a830 148deg,transparent 175deg);
+ filter:blur(68px);transform:rotate(-12deg) skewY(-12deg);animation:aurora-breathe 11s ease-in-out infinite alternate;
+}
+.hero-copy{padding-top:105px}
+.hero h1{letter-spacing:-.065em;text-shadow:0 5px 30px #06152e80}
+.hero h1 em{color:#c4efd6;background:linear-gradient(95deg,#b6f1d2 5%,#d1d6ff 58%,#e6c79b);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.hero-copy>p{color:#bfd1de}
+.hero .eyebrow{color:#a9ebd5}
+.spark{background:#74e9be;box-shadow:0 0 0 5px #69d9a124,0 0 15px #8afbd0}
+.hero-art{isolation:isolate}
+.hero-art:before,.hero-art:after{content:'';position:absolute;pointer-events:none;z-index:-1;width:82%;height:68%;border-radius:50%;transform:rotate(-25deg) skewY(24deg)}
+.hero-art:before{top:2%;right:0;background:linear-gradient(105deg,transparent 6%,#57c9ad5c 25%,#9c9af47a 50%,#ebc9ff24 70%,transparent 83%);filter:blur(33px);animation:aurora-wave 12s ease-in-out infinite alternate}
+.hero-art:after{top:26%;right:-4%;background:linear-gradient(108deg,transparent 3%,#60bdbd51 21%,#82d5a44d 46%,#a18bdb38 68%,transparent 88%);filter:blur(38px);animation:aurora-wave 16s ease-in-out infinite alternate-reverse}
+.bank-card{background:linear-gradient(145deg,#082d43 5%,#225d67 48%,#293862 82%,#111d38 100%);box-shadow:24px 45px 80px #020f238a,inset 0 1px #e2fff350;border:1px solid #b6e9dd40;transform:rotate(-9deg) rotateY(-12deg);animation:aurora-card 7s ease-in-out infinite}
+.bank-card:before{content:'';position:absolute;inset:-70%;transform:rotate(26deg);background:linear-gradient(90deg,transparent 36%,#70f2d121 49%,#b3a3ed23 57%,transparent 65%);animation:aurora-shimmer 8s linear infinite}
+.bank-card-top>span:first-child{color:#e3f5ee}
+.chip{background:linear-gradient(150deg,#faecc7,#bba16e)}
+.bank-card-bottom strong{color:#eacfae}
+.float-pill{border:1px solid #eaf9f1;background:#f7fffd;box-shadow:0 18px 42px #05162477}
+.feature-strip{background:linear-gradient(180deg,#ffffff,#f8fbfc)}
+.feature-icon{background:linear-gradient(140deg,#e7f5ee,#eaeefe);color:#2a7066}
+.service-grid article{background:linear-gradient(145deg,#edf7f3,#f6f8fe)}
+.service-grid article:nth-child(2){background:linear-gradient(145deg,#f1f1ff,#f8f9fc)}
+.service-grid article:nth-child(3){background:linear-gradient(145deg,#f0fafc,#eef4fa)}
+.security-strip{background:linear-gradient(115deg,#0d283e,#15534f,#35406f);position:relative;box-shadow:0 24px 65px #16395e20}
+.security-strip:after{content:'';position:absolute;inset:0;background:linear-gradient(115deg,transparent 44%,#9aeac524 67%,transparent 87%);pointer-events:none}
+.auth-aside{background:linear-gradient(145deg,#101c36,#124c50 56%,#333666);isolation:isolate}
+.auth-aside:before{content:'';position:absolute;inset:-20%;background:conic-gradient(from 45deg,#46ccad36,transparent 30%,#8f8cf249,transparent 62%,#57d4c138);filter:blur(48px);z-index:-1}
+.side-menu{background:linear-gradient(170deg,#0c263e,#1e5c59)}
+.primary{background:linear-gradient(120deg,#12354d,#145b60)}
+.primary:hover{background:linear-gradient(120deg,#164560,#19776e)}
+.aurora-card-panel{background:linear-gradient(180deg,#fff,#f7fafc)}
+.account-tile{background:linear-gradient(135deg,#082b45,#226a69 60%,#374b85);border:1px solid #a4d8cb62;box-shadow:0 12px 28px #21486818}
+.account-identifier{font-size:11px;line-height:1.6;color:#e4f2ee;letter-spacing:.02em;overflow-wrap:anywhere}
+.account-tile small{color:#c1e5de}
+.account-tile strong{color:#f3fffc}
+.receipt-reference{font-family:ui-monospace,monospace;word-break:break-all;background:#eaf5f1;color:#134741;padding:15px;border:1px dashed #85afa6;border-radius:8px;font-size:12px;margin:12px 0;user-select:all}
+.receipt-status{font-size:12px;color:#1a665d}
+.virtual-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px}
+.aurora-virtual-card{background:linear-gradient(138deg,#092a43,#1e6266 50%,#41457b);color:white;border-radius:18px;min-height:180px;padding:25px;box-shadow:0 12px 35px #103e5540;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.aurora-virtual-card:after{content:'';position:absolute;inset:-30% -80% -30% 40%;background:linear-gradient(100deg,transparent,#90ffe727,#b3adf63b,transparent);filter:blur(16px);transform:rotate(18deg)}
+.virtual-card-brand{letter-spacing:.19em;font-weight:800;font-size:12px;z-index:1}
+.virtual-card-brand span{float:right;color:#e5d7af;font-size:22px}
+.virtual-card-digits{font:700 18px ui-monospace,monospace;letter-spacing:.08em;z-index:1}
+.virtual-card-bottom{display:flex;justify-content:space-between;gap:10px;align-items:end;font-size:10px;z-index:1}
+.virtual-card-bottom small{color:#cfdfeb}
+.reveal-card{background:#ecf8f3;color:#194a4a;font-weight:800;border-radius:8px;padding:10px 12px;font-size:11px}
+.card-reveal{padding:18px;background:#f0f9f6;border:1px solid #ccece3;border-radius:12px;margin-top:14px}
+.card-reveal h4{margin:0 0 10px}
+#cardRevealDetails{font-family:ui-monospace,monospace;word-break:break-word;font-size:12px;line-height:2;color:#16443f}
+.checkout-shell{max-width:600px;margin:20px auto;padding:32px;background:white;border-radius:19px;border:1px solid #d7e6e6;box-shadow:0 20px 60px #18394c12}
+.checkout-shell h2{font-size:31px;letter-spacing:-.04em;margin:15px 0}
+.checkout-shell p{font-size:12px;color:#6e8390;line-height:1.7}
+.checkout-order{padding:25px;background:linear-gradient(135deg,#122e44,#235d5e 70%,#3a4374);border-radius:13px;color:white;margin:22px 0}
+.checkout-order strong,.checkout-order small{display:block}.checkout-order small{color:#cde5e1}
+#checkoutAmount{font-size:36px;font-weight:800;margin:12px 0}
+.checkout-result{margin-top:15px;color:#176359;font-weight:700;font-size:13px;overflow-wrap:anywhere}
+@keyframes aurora-breathe{from{opacity:.52;transform:translateX(-2%) rotate(-13deg) skewY(-9deg)}to{opacity:.98;transform:translateX(4%) rotate(-8deg) skewY(-19deg)}}
+@keyframes aurora-wave{from{opacity:.45;transform:translateY(-12%) rotate(-29deg) skewY(21deg)}to{opacity:.9;transform:translateY(14%) rotate(-15deg) skewY(31deg)}}
+@keyframes aurora-card{50%{transform:translateY(-10px) rotate(-9deg) rotateY(-12deg)}}
+@keyframes aurora-shimmer{from{transform:translateX(-55%) rotate(26deg)}to{transform:translateX(62%) rotate(26deg)}}
+@media(max-width:750px){
+.hero{min-height:unset}.hero:after{inset:-20% -40% -30% 12%}
+.hero-art:before,.hero-art:after{width:85%;height:74%}
+.hero h1{font-size:clamp(46px,12vw,64px)}
+.aurora-virtual-card{min-height:175px}
+.checkout-shell{margin:0;padding:21px}
+#checkoutAmount{font-size:30px}
+}
+@media(prefers-reduced-motion:reduce){.hero:after,.hero-art:before,.hero-art:after,.bank-card,.bank-card:before{animation:none!important}}
