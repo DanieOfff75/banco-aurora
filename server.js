@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {sha256,hashPassword,checkPassword,newToken,newTotpSecret,verifyTotp,parseCents,centsToMoney} from './crypto.js';
+import {registerVirtualBanking} from './lib/virtual-banking.js';
 const {Pool}=pg;
 if(!process.env.DATABASE_URL)throw new Error('Configura DATABASE_URL antes de iniciar');
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSL==='true'?{rejectUnauthorized:true}:undefined,max:10});
@@ -166,9 +167,10 @@ app.get('/api/receipts/:reference',auth,guardPassword,async(req,res)=>{try{
  amount:centsToMoney(op.amount_cents),currency:'MXN',createdAt:op.created_at,status:'confirmed',
  destination:op.destination_label||null});
  }catch(e){err(res,e);}});
+registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move});
 app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
 app.use(express.static(path.join(root,'public')));
-app.get(['/','/app','/access/admin','/setup'],(req,res)=>res.sendFile(path.join(root,'public','index.html')));
+app.get(['/','/app','/access/admin','/setup','/login','/checkout/:id'],(req,res)=>res.sendFile(path.join(root,'public','index.html')));
 app.use((req,res)=>res.status(404).json({error:'Ruta no encontrada'}));
 export default app;
 if(!process.env.VERCEL){const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log('Banco Aurora en puerto '+port));}
