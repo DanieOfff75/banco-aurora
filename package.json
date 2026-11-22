@@ -1,1 +1,9 @@
-{"name":"banco-aurora-simulador","version":"0.1.0","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"start":"node server.js","test":"node --test tests/*.test.js","bootstrap":"node scripts/create-staff.js"},"dependencies":{"express":"^4.21.2","helmet":"^8.0.0","pg":"^8.13.1"}}
+{
+  "name": "banco-aurora-simulador",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {"start": "node server.js", "test": "node --test tests/*.test.js", "bootstrap": "node scripts/create-staff.js"},
+  "dependencies": {"express": "^4.21.2", "helmet": "^8.0.0", "pg": "^8.13.1"}
+}
