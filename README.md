@@ -1,9 +1,31 @@
-# Banco Aurora
+# Banco Aurora — base funcional de banca de simulación
 
-Proyecto independiente de banca digital simulada: portal público, acceso de clientes y sucursal, cuentas personales y empresariales y operaciones de prueba.
+Proyecto **totalmente independiente** de Plataforma Jaguar y Portal SETECFI. La denominación Banco Aurora es provisional y no corresponde a una institución financiera real. No utiliza dinero real, SPEI, tarjetas, ni conexiones con otros bancos.
 
-## Instalación
-La versión completa del código está en el archivo BANCO_AURORA_VERCEL.zip proporcionado en la conversación. Descomprime la carpeta banco-aurora-simulador y coloca **su contenido** en la raíz de este repositorio (no la carpeta contenedora).
-La configuración de producción requiere una base PostgreSQL independiente, la migración sql/001_initial.sql y las variables DATABASE_URL y SESSION_SECURE=true en Vercel.
+## Incluye
+- Portal público `/` con diseño responsive.
+- Inicio de sesión de clientes `/login` y portal de cuentas `/app`.
+- Acceso interno de sucursal `/access/admin` con usuarios de rol `staff`.
+- Alta de persona física o moral, apertura de cuenta y entrega única de credenciales temporales.
+- TOTP en el acceso del cliente y al transferir; contraseña temporal con cambio forzoso.
+- Depósitos de sucursal, transferencias entre usuarios y destinos externos simulados.
+- Libro mayor de doble partida en PostgreSQL, con operaciones atómicas y saldos calculados a partir de asientos contables.
+- Historial de movimientos, control de sesiones, bloqueo tras intentos fallidos e identificadores de idempotencia.
 
-**Importante:** no utilizar dinero real, datos bancarios reales ni credenciales de clientes reales. El sistema necesita validaciones de integración y seguridad antes de habilitarse a terceros.
+## Arranque local
+1. Crear una **nueva base de datos PostgreSQL**, separada de Jaguar, con TLS para producción.
+2. Ejecutar `sql/001_initial.sql` en la nueva base.
+3. `npm install`
+4. Configurar variables de `.env.example` en el entorno; no subir claves a Git.
+5. Crear primer operador: `STAFF_EMAIL=operador@ejemplo.test STAFF_PASSWORD='una-contraseña-larga' npm run bootstrap`
+6. `npm start`, abrir `http://localhost:3000`.
+
+Si se crea el operador con `bootstrap`, debe configurarse su TOTP antes de operación pública; el script sólo sirve para el arranque inicial. El correo y contraseña de la sucursal nunca se entregan a clientes.
+
+## Seguridad y límites para producción
+Esta entrega es un **MVP de código y pruebas unitarias**, no una implementación financiera certificada. Antes de abrirlo a usuarios externos hacen falta: endurecer bootstrap/alta y permisos de personal, TOTP obligatorio para staff, flujo de recuperación, protección CSRF reforzada y límites de API persistentes, cifrado/gestión segura de secretos TOTP, auditoría externa, observabilidad, backups, recuperación ante fallos, pruebas e2e de concurrencia, cumplimiento de privacidad y pruebas de transacciones contra una base real. Debe evitarse toda confusión con entidades financieras reguladas.
+
+Los destinos externos son sólo **asientos de contrapartida** (`external_sim`): nunca se realiza un pago externo. El sistema no emite CLABE válida ni acepta fondos reales.
+
+## Integración futura con Jaguar
+Crear una API de conciliación firmada entre dos sistemas, con autorización específica, límites e idempotencia; no compartir la base de datos escolar ni otorgar acceso directo a las tablas de cuentas.
