@@ -56,6 +56,11 @@ async function showReceipt(reference,title){
 $('#copyReceipt').onclick=async()=>{const ref=$('#receiptReference').textContent;
  try{await navigator.clipboard.writeText(ref);notify('Referencia copiada');}catch{notify('Selecciona la referencia para copiarla');}
 };
+$('#staffReceiptLookup').onsubmit=async e=>{
+ e.preventDefault();
+ const reference=String(e.currentTarget.elements.reference.value||'').trim().toUpperCase();
+ try{await receiptUI.open(reference);}catch(error){notify(error.message);}
+};
 $('#verifyReceiptForm').onsubmit=async e=>{
  e.preventDefault();const reference=e.currentTarget.elements.reference.value.trim().toUpperCase();
  try{const r=await api('/receipts/'+encodeURIComponent(reference));$('#verifyResult').textContent='Confirmado · '+r.amount+' '+r.currency+' · '+new Date(r.createdAt).toLocaleString('es-MX');}
