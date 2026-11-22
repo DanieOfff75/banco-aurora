@@ -78,29 +78,7 @@ async function refreshCheckout(){
  try{
   const p=await api('/checkout/'+encodeURIComponent(id));
   $('#checkoutMerchant').textContent=p.merchant;
-  $('#checkoutAmount').textContent='
-async function verifySetupAvailable(){
- try{const r=await api('/setup/status');if(!r.enabled){$('#setupStartPanel').hidden=true;$('#setupVerifyPanel').hidden=true;showAlert('#setupMessage','El acceso maestro ya está activado o el código temporal ha vencido.');}}
- catch(e){showAlert('#setupMessage',e.message);}
-}
-$('#setupStartForm').onsubmit=async e=>{
- e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
- try{const data=formObject(form);setupToken=data.token;const r=await api('/setup/start',{method:'POST',body:JSON.stringify(data)});
-   $('#setupTotpSecret').textContent=r.totpSecret;$('#setupVerifyPanel').hidden=false;
-   $('#setupStartPanel').hidden=true;form.reset();notify('Añade esta clave al autenticador y confirma el código.');}
- catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
-};
-$('#setupVerifyForm').onsubmit=async e=>{
- e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
- try{await api('/setup/activate',{method:'POST',body:JSON.stringify({token:setupToken,code:form.elements.code.value})});
-   setupToken='';$('#setupTotpSecret').textContent='';form.reset();$('#setupVerifyPanel').hidden=true;
-   showAlert('#setupMessage','Administrador activado. Ya puedes acceder a tu sucursal con correo, contraseña y código TOTP.');
-   setTimeout(()=>route('/access/admin'),1800);}
- catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
-};
-
-(async()=>{try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;}catch{}render();})();
-+Number(p.amount).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN';
+  $('#checkoutAmount').textContent='$'+Number(p.amount).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN';
   $('#checkoutState').textContent=p.state==='authorized'?'Cobro confirmado':'Solicitud de pago pendiente';
   $('#checkoutLoginNotice').hidden=currentRole==='client'||p.state!=='created';
   $('#checkoutForm').hidden=currentRole!=='client'||p.state!=='created';
@@ -108,10 +86,14 @@ $('#setupVerifyForm').onsubmit=async e=>{
 }
 $('#checkoutLogin').onclick=()=>route('/login?returnTo='+encodeURIComponent(location.pathname));
 $('#checkoutForm').onsubmit=async e=>{
- e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;
+ e.preventDefault();
+ const form=e.currentTarget,btn=form.querySelector('button');
+ btn.disabled=true;
  const id=location.pathname.split('/')[2];
- try{const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize',{method:'POST',body:JSON.stringify(formObject(form))});
-  form.reset();await refreshCheckout();
+ try{
+  const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize',{method:'POST',body:JSON.stringify(formObject(form))});
+  form.reset();
+  await refreshCheckout();
   $('#checkoutResult').textContent='Pago aprobado. Referencia: '+r.reference;
  }catch(err){$('#checkoutResult').textContent=err.message;}finally{btn.disabled=false;}
 };
