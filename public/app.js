@@ -6,13 +6,33 @@ function notify(s){const x=$('#toast');x.textContent=s;x.classList.add('show');s
 function showAlert(selector,message){const x=$(selector);x.hidden=false;x.textContent=message;}
 function showView(name){$$('.view').forEach(el=>el.hidden=true);$('#'+name+'View').hidden=false;window.scrollTo(0,0);}
 function route(path,replace=false){if(replace)history.replaceState({},'',path);else history.pushState({},'',path);render();}
-function render(){const p=location.pathname;if(p==='/setup'){showView('setup');verifySetupAvailable();return;}if(p==='/access/admin'){if(currentRole==='staff'){showView('staff');refreshStaff();}else{showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL DE SUCURSAL';$('#loginTitle').textContent='Acceso de operadores';}}else if(p==='/app'){if(currentRole==='client'){showView('customer');refreshCustomer();}else{showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL';$('#loginTitle').textContent='Ingresa a tu cuenta';}}else if(p==='/login'){showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL';$('#loginTitle').textContent='Ingresa a tu cuenta';}else showView('home');}
+function render(){const p=location.pathname;if(/^\/checkout\/[0-9a-f-]{36}$/i.test(p)){showView('checkout');refreshCheckout();return;}if(p==='/setup'){showView('setup');verifySetupAvailable();return;}if(p==='/access/admin'){if(currentRole==='staff'){showView('staff');refreshStaff();}else{showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL DE SUCURSAL';$('#loginTitle').textContent='Acceso de operadores';}}else if(p==='/app'){if(currentRole==='client'){showView('customer');refreshCustomer();}else{showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL';$('#loginTitle').textContent='Ingresa a tu cuenta';}}else if(p==='/login'){showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL';$('#loginTitle').textContent='Ingresa a tu cuenta';}else showView('home');}
 $('#loginNav').onclick=()=>route('/login');$('#heroLogin').onclick=()=>route('/login');$$('[data-route]').forEach(el=>el.onclick=()=>route(el.dataset.route));window.addEventListener('popstate',render);
 function formObject(form){return Object.fromEntries(new FormData(form));}
-$('#loginForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;$('#loginAlert').hidden=true;try{const u=await api('/login',{method:'POST',body:JSON.stringify({...formObject(form),portal:location.pathname==='/access/admin'?'staff':'client'})});currentRole=u.role;mustChange=u.must_change_password;route(u.role==='staff'?'/access/admin':'/app');form.reset();}catch(ex){showAlert('#loginAlert',ex.message);}finally{btn.disabled=false;}};
+$('#loginForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;$('#loginAlert').hidden=true;try{const u=await api('/login',{method:'POST',body:JSON.stringify({...formObject(form),portal:location.pathname==='/access/admin'?'staff':'client'})});currentRole=u.role;mustChange=u.must_change_password;const next=new URLSearchParams(location.search).get('returnTo');route(u.role==='client'&&/^\/checkout\/[0-9a-f-]{36}$/i.test(next||'')?next:u.role==='staff'?'/access/admin':'/app');form.reset();}catch(ex){showAlert('#loginAlert',ex.message);}finally{btn.disabled=false;}};
 $$('.logout').forEach(el=>el.onclick=async()=>{try{await api('/logout',{method:'POST',body:'{}'});}catch{}currentRole=null;route('/');});
-async function refreshCustomer(){try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;$('#customerEmail').textContent=me.email;$('#forcePassword').hidden=!mustChange;$('#transferPanel').hidden=mustChange;$('#historyPanel').hidden=mustChange;$('#accountsPanel').hidden=mustChange;if(mustChange)return;const [accounts,ops]=await Promise.all([api('/accounts'),api('/operations')]);customerAccounts=accounts;$('#customerAccounts').innerHTML=accounts.map(a=>`<article class="account-tile"><div><small>${escape(a.legal_name)} · ${escape(a.kind)}</small><div class="account-identifier">Cuenta de ventanilla · ${escape(a.branch_account_no)}</div><div class="account-identifier">Cuenta interna · ${escape(a.account_no)}</div><div class="account-identifier">Interbancario Aurora · ${escape(a.interbank_demo_id)}</div><div class="account-identifier">Código internacional Aurora · ${escape(a.bic_demo)}</div></div><div><small>Saldo disponible · MXN</small><br><strong>$${Number(a.balance).toLocaleString('es-MX',{minimumFractionDigits:2})}</strong></div></article>`).join('')||'<p>No se encontraron cuentas</p>';$('#transferSource').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.account_no)}">${escape(a.account_no)}</option>`).join('');$('#customerHistory').innerHTML=ops.map(o=>`<div class="history-item"><div><strong>${escape(o.description)}</strong><small>${new Date(o.created_at).toLocaleString('es-MX')} · ${escape(o.operation_type)}</small></div><b>$${escape(o.amount)}</b></div>`).join('')||'<p>Aún no hay movimientos</p>';}catch(ex){notify(ex.message);}}
+async function refreshCustomer(){try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;$('#customerEmail').textContent=me.email;$('#forcePassword').hidden=!mustChange;$('#transferPanel').hidden=mustChange;$('#historyPanel').hidden=mustChange;$('#accountsPanel').hidden=mustChange;$('#cardsPanel').hidden=mustChange;if(mustChange)return;const [accounts,ops]=await Promise.all([api('/accounts'),api('/operations')]);refreshCards();customerAccounts=accounts;$('#customerAccounts').innerHTML=accounts.map(a=>`<article class="account-tile"><div><small>${escape(a.legal_name)} · ${escape(a.kind)}</small><div class="account-identifier">Cuenta de ventanilla · ${escape(a.branch_account_no)}</div><div class="account-identifier">Cuenta interna · ${escape(a.account_no)}</div><div class="account-identifier">Interbancario Aurora · ${escape(a.interbank_demo_id)}</div><div class="account-identifier">Código internacional Aurora · ${escape(a.bic_demo)}</div></div><div><small>Saldo disponible · MXN</small><br><strong>$${Number(a.balance).toLocaleString('es-MX',{minimumFractionDigits:2})}</strong></div></article>`).join('')||'<p>No se encontraron cuentas</p>';$('#transferSource').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.account_no)}">${escape(a.account_no)}</option>`).join('');$('#customerHistory').innerHTML=ops.map(o=>`<div class="history-item"><div><strong>${escape(o.description)}</strong><small>${new Date(o.created_at).toLocaleString('es-MX')} · ${escape(o.operation_type)}</small></div><b>$${escape(o.amount)}</b></div>`).join('')||'<p>Aún no hay movimientos</p>';}catch(ex){notify(ex.message);}}
 $('#reloadCustomer').onclick=refreshCustomer;
+async function refreshCards(){
+ try{
+  const cards=await api('/cards');
+  const list=$('#customerCards');
+  list.innerHTML=cards.length?cards.map(c=>`<article class="aurora-virtual-card"><div class="virtual-card-brand">AURORA <span>✦</span></div><div class="virtual-card-digits">•••• &nbsp; •••• &nbsp; •••• &nbsp; ${escape(c.last4)}</div><div class="virtual-card-bottom"><span>${escape(c.legal_name)}<br><small>${String(c.expires_month).padStart(2,'0')}/${c.expires_year}</small></span><button class="reveal-card" data-card-id="${escape(c.id)}" type="button">Ver datos</button></div></article>`).join(''):'<p>Tu cuenta todavía no tiene tarjetas virtuales. Solicítala en sucursal.</p>';
+  list.querySelectorAll('.reveal-card').forEach(button=>button.onclick=()=>revealCard(button.dataset.cardId));
+ }catch(e){notify(e.message);}
+}
+async function revealCard(id){
+ const code=prompt('Introduce tu código del autenticador para mostrar los datos de la tarjeta');
+ if(!code)return;
+ try{const r=await api('/cards/'+encodeURIComponent(id)+'/reveal',{method:'POST',body:JSON.stringify({code})});
+  const area=$('#cardReveal');area.hidden=false;
+  $('#cardRevealDetails').textContent='Número: '+r.number+' · Vence: '+String(r.expiresMonth).padStart(2,'0')+'/'+r.expiresYear+' · Código de seguridad: '+r.cvc;
+  area.scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(e){notify(e.message);}
+}
+$('#hideCard').onclick=()=>{$('#cardReveal').hidden=true;$('#cardRevealDetails').textContent='';};
+$('#reloadCards').onclick=refreshCards;
+
 $('#passwordForm').onsubmit=async e=>{e.preventDefault();const el=e.currentTarget;try{await api('/password',{method:'POST',body:JSON.stringify(formObject(el))});notify('Contraseña actualizada');await refreshCustomer();}catch(ex){notify(ex.message);}};
 const key=()=>crypto.randomUUID().replace(/-/g,'');
 function showReceipt(reference,title){
@@ -33,9 +53,68 @@ $('#verifyReceiptForm').onsubmit=async e=>{
 $('#transferForm').onsubmit=async e=>{e.preventDefault();const el=e.currentTarget;const btn=el.querySelector('button');btn.disabled=true;$('#transferAlert').hidden=true;try{const data={...formObject(el),key:key()};const r=await api('/transfer',{method:'POST',body:JSON.stringify(data)});showReceipt(r.reference,'Transferencia registrada');el.reset();await refreshCustomer();}catch(ex){showAlert('#transferAlert',ex.message);}finally{btn.disabled=false;}};
 async function refreshStaff(){try{const [me,accounts]=await Promise.all([api('/me'),api('/accounts')]);currentRole=me.role;$('#staffAccounts').innerHTML=accounts.map(a=>`<div class="staff-account"><span><strong>${escape(a.legal_name)}</strong><br>${escape(a.account_no)} · ${escape(a.kind)}</span><strong>$${escape(a.balance)}</strong></div>`).join('')||'No hay cuentas todavía';}catch(ex){notify(ex.message);}}
 $('#reloadStaff').onclick=refreshStaff;
+$('#issueCardForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;
+ try{const r=await api('/staff/cards',{method:'POST',body:JSON.stringify(formObject(form))});
+  notify('Tarjeta virtual emitida para la cuenta. ID: '+r.cardId.slice(0,8));form.reset();
+ }catch(e){notify(e.message);}finally{btn.disabled=false;}
+};
+$('#merchantForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;
+ try{const r=await api('/staff/merchants',{method:'POST',body:JSON.stringify(formObject(form))});
+  $('#merchantCredential').hidden=false;
+  $('#merchantCredential').textContent='Convenio creado: '+r.merchant_key+'. Clave secreta (guárdala en Vercel Jaguar, no la publiques): '+r.apiKey;
+  notify('Convenio creado. La clave solo aparecerá esta vez.');form.reset();
+ }catch(e){notify(e.message);}finally{btn.disabled=false;}
+};
+
 $('#customerForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;try{const r=await api('/staff/customers',{method:'POST',body:JSON.stringify(formObject(form))});const box=$('#newCredentials');box.hidden=false;box.innerHTML=`<strong>Cuenta creada: ${escape(r.account)}</strong><p>Entregar las credenciales solamente a su titular. Esta información se muestra una sola vez.</p><code>Usuario: ${escape(r.email)}</code><code>Contraseña temporal: ${escape(r.temporaryPassword)}</code><code>Semilla TOTP: ${escape(r.totpSecret)}</code><code>URI de autenticador: ${escape(r.totpUri)}</code>`;form.reset();notify('Cliente registrado');await refreshStaff();}catch(ex){notify(ex.message);}finally{btn.disabled=false;}};
 $('#depositForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;try{const r=await api('/staff/deposit',{method:'POST',body:JSON.stringify({...formObject(form),key:key()})});showReceipt(r.reference,'Depósito registrado');form.reset();await refreshStaff();}catch(ex){notify(ex.message);}finally{btn.disabled=false;}};
 
+
+async function refreshCheckout(){
+ const id=location.pathname.split('/')[2];
+ $('#checkoutResult').textContent='';
+ try{
+  const p=await api('/checkout/'+encodeURIComponent(id));
+  $('#checkoutMerchant').textContent=p.merchant;
+  $('#checkoutAmount').textContent='
+async function verifySetupAvailable(){
+ try{const r=await api('/setup/status');if(!r.enabled){$('#setupStartPanel').hidden=true;$('#setupVerifyPanel').hidden=true;showAlert('#setupMessage','El acceso maestro ya está activado o el código temporal ha vencido.');}}
+ catch(e){showAlert('#setupMessage',e.message);}
+}
+$('#setupStartForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
+ try{const data=formObject(form);setupToken=data.token;const r=await api('/setup/start',{method:'POST',body:JSON.stringify(data)});
+   $('#setupTotpSecret').textContent=r.totpSecret;$('#setupVerifyPanel').hidden=false;
+   $('#setupStartPanel').hidden=true;form.reset();notify('Añade esta clave al autenticador y confirma el código.');}
+ catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
+};
+$('#setupVerifyForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
+ try{await api('/setup/activate',{method:'POST',body:JSON.stringify({token:setupToken,code:form.elements.code.value})});
+   setupToken='';$('#setupTotpSecret').textContent='';form.reset();$('#setupVerifyPanel').hidden=true;
+   showAlert('#setupMessage','Administrador activado. Ya puedes acceder a tu sucursal con correo, contraseña y código TOTP.');
+   setTimeout(()=>route('/access/admin'),1800);}
+ catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
+};
+
+(async()=>{try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;}catch{}render();})();
++Number(p.amount).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN';
+  $('#checkoutState').textContent=p.state==='authorized'?'Cobro confirmado':'Solicitud de pago pendiente';
+  $('#checkoutLoginNotice').hidden=currentRole==='client'||p.state!=='created';
+  $('#checkoutForm').hidden=currentRole!=='client'||p.state!=='created';
+ }catch(e){$('#checkoutResult').textContent=e.message;$('#checkoutForm').hidden=true;}
+}
+$('#checkoutLogin').onclick=()=>route('/login?returnTo='+encodeURIComponent(location.pathname));
+$('#checkoutForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;
+ const id=location.pathname.split('/')[2];
+ try{const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize',{method:'POST',body:JSON.stringify(formObject(form))});
+  $('#checkoutResult').textContent='Pago aprobado. Referencia: '+r.reference;
+  form.reset();await refreshCheckout();
+ }catch(err){$('#checkoutResult').textContent=err.message;}finally{btn.disabled=false;}
+};
 let setupToken='';
 async function verifySetupAvailable(){
  try{const r=await api('/setup/status');if(!r.enabled){$('#setupStartPanel').hidden=true;$('#setupVerifyPanel').hidden=true;showAlert('#setupMessage','El acceso maestro ya está activado o el código temporal ha vencido.');}}
