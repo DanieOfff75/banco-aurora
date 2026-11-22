@@ -47,4 +47,16 @@ CREATE TABLE IF NOT EXISTS audit_events (
  actor_id uuid REFERENCES users(id), action text NOT NULL,
  target_id uuid, at timestamptz NOT NULL DEFAULT now()
 );
+-- Exclude sensitive bank tables from unauthenticated Supabase Data API access.
+-- The backend uses a dedicated PostgreSQL connection; do not use client-side Supabase keys.
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.operations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.postings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.users, public.customers, public.accounts, public.sessions,
+  public.operations, public.postings, public.audit_events FROM anon, authenticated;
+REVOKE ALL ON SEQUENCE public.postings_id_seq, public.audit_events_id_seq FROM anon, authenticated;
 COMMIT;
