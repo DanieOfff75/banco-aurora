@@ -15,6 +15,11 @@ function setSessionCookie(res,token){res.cookie('aurora_session',token,{httpOnly
 function err(res,error){const e=error instanceof Error?error:new Error('Error inesperado');if(e.public) return res.status(e.status||400).json({error:e.message});console.error('Operation failure',e);return res.status(500).json({error:'No fue posible completar la operación'});}
 function fail(message,status=400){const e=new Error(message);e.status=status;e.public=true;throw e;}
 
+const limited=new Map();function throttle(req,res,next){const key=req.ip+'|'+(req.body?.email||'');const now=Date.now();const state=limited.get(key)||{n:0,until:now+60000};if(now>state.until){state.n=0;state.until=now+60000;}state.n++;limited.set(key,state);if(state.n>12)return res.status(429).json({error:'Demasiados intentos, inténtalo más tarde'});next();}
+app.use('/api',(req,res,next)=>{if(['POST','PATCH','PUT','DELETE'].includes(req.method)){
+  const origin=req.headers.origin;const host=req.headers.host;
+  if(origin&&new URL(origin).host!==host)return res.status(403).json({error:'Origen no permitido'});
+}next();});
 /* One-time, time-limited first-operator enrollment. No password or TOTP seed is stored in source control. */
 function toBase32(hex){
  const chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,buffer=0,out='';
@@ -67,11 +72,7 @@ app.post('/api/setup/activate',throttle,async(req,res)=>{try{
  res.json({ok:true});
  }catch(e){err(res,e);}});
 
-const limited=new Map();function throttle(req,res,next){const key=req.ip+'|'+(req.body?.email||'');const now=Date.now();const state=limited.get(key)||{n:0,until:now+60000};if(now>state.until){state.n=0;state.until=now+60000;}state.n++;limited.set(key,state);if(state.n>12)return res.status(429).json({error:'Demasiados intentos, inténtalo más tarde'});next();}
-app.use('/api',(req,res,next)=>{if(['POST','PATCH','PUT','DELETE'].includes(req.method)){
-  const origin=req.headers.origin;const host=req.headers.host;
-  if(origin&&new URL(origin).host!==host)return res.status(403).json({error:'Origen no permitido'});
-}next();});
+
 async function auth(req,res,next){try{const token=cookies(req).aurora_session;if(!token)return res.status(401).json({error:'Inicia sesión'});
  const {rows}=await pool.query('SELECT u.id,u.email,u.role,u.customer_id,u.totp_secret,u.must_change_password FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()',[sha256(token)]);
  if(!rows[0])return res.status(401).json({error:'Sesión vencida'});req.user=rows[0];next();}catch(e){err(res,e);}}
