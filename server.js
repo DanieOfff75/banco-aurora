@@ -139,7 +139,7 @@ async function move(c,{actor,kind,amount,from,to,description,destination,key}){
  await c.query('INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,$2,$3)',[actor,kind,id]);return {operationId:id,reference:op.rows[0].receipt_reference,repeat:false};
 }
 app.post('/api/staff/deposit',auth,role('staff'),guardPassword,async(req,res)=>{try{
- const a=await pool.query('SELECT id FROM accounts WHERE account_no=$1',[req.body?.accountNo]);if(!a.rows[0])fail('Cuenta no encontrada');
+ const a=await pool.query('SELECT id FROM accounts WHERE account_no=$1 OR branch_account_no=$1 OR interbank_demo_id=$1 OR branch_account_no=$1 OR interbank_demo_id=$1',[req.body?.accountNo]);if(!a.rows[0])fail('Cuenta no encontrada');
  const amount=parseCents(req.body?.amount);const key=String(req.body?.key||'');if(!/^[a-zA-Z0-9_-]{12,80}$/.test(key))fail('Identificador de operación inválido');
  const r=await tx(c=>move(c,{actor:req.user.id,kind:'deposit',amount,to:a.rows[0].id,description:'Depósito de ventanilla',key}));res.json(r);
  }catch(e){err(res,e);}});
@@ -148,7 +148,7 @@ app.post('/api/transfer',auth,role('client'),guardPassword,async(req,res)=>{try{
  if(!verifyTotp(req.user.totp_secret,code))fail('Código de verificación incorrecto',403);
  if(!/^[a-zA-Z0-9_-]{12,80}$/.test(String(key||'')))fail('Identificador de operación inválido');
  if(String(description||'').length>150)fail('Concepto demasiado largo');
- const f=await pool.query('SELECT id FROM accounts WHERE account_no=$1 AND customer_id=$2',[fromAccount,req.user.customer_id]);if(!f.rows[0])fail('Cuenta origen no autorizada',403);
+ const f=await pool.query('SELECT id FROM accounts WHERE (account_no=$1 OR branch_account_no=$1 OR interbank_demo_id=$1) AND customer_id=$2',[fromAccount,req.user.customer_id]);if(!f.rows[0])fail('Cuenta origen no autorizada',403);
  const external=destinationBank&&destinationBank!=='AURORA';let targetId=null;
  if(external){if(!/^[0-9]{16,18}$/.test(String(toAccount||''))||String(destinationBank).length>50)fail('Datos de destino inválidos');}
  else{const t=await pool.query('SELECT id FROM accounts WHERE account_no=$1',[toAccount]);if(!t.rows[0])fail('Cuenta destino no encontrada');targetId=t.rows[0].id;if(targetId===f.rows[0].id)fail('Origen y destino deben ser diferentes');}
