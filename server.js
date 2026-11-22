@@ -88,6 +88,7 @@ app.post('/api/login',throttle,async(req,res)=>{try{
    if(u)await pool.query(`UPDATE users SET failed_attempts=failed_attempts+1,locked_until=CASE WHEN failed_attempts>=4 THEN now()+interval '15 minutes' ELSE locked_until END WHERE id=$1`,[u.id]);
    fail('Credenciales inválidas o acceso temporalmente bloqueado',401);
  }
+ if(!['staff','client'].includes(req.body?.portal)||u.role!==req.body.portal)fail('Este tipo de cuenta requiere su portal de acceso correspondiente',403);
  if(u.role==='staff'&&!u.staff_active)fail('La cuenta de sucursal no ha sido activada',403);
  if(u.totp_secret&&!verifyTotp(u.totp_secret,code))fail('Código de verificación inválido',401);
  await pool.query('UPDATE users SET failed_attempts=0,locked_until=NULL WHERE id=$1',[u.id]);
