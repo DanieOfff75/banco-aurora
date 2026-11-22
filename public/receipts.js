@@ -90,7 +90,7 @@ export function configureReceipts(api,notify){
   c.textAlign='center';c.fillStyle='#57767b';c.font='10px Arial';
   c.fillText('Banco Aurora · comprobante virtual',w/2,y+31);
   c.fillText('No representa fondos reales ni operaciones SPEI',w/2,y+47);
-  const a=document.createElement('a');a.download='Aurora-'+active.reference+'.png';a.href=canvas.toDataURL('image/png');a.click();
+  const a=document.createElement('a');a.download='Aurora-'+active.reference+'.jpg';a.href=canvas.toDataURL('image/jpeg',0.96);a.click();
  };
  return {open};
 }
