@@ -271,3 +271,18 @@ html[data-theme="light"] .tier-line span,html[data-theme="light"] .credit-record
 html[data-theme="light"] .credit-record{background:#f8fbfa}
 html[data-theme="light"] .product-mini-badge{color:#205b50}
 @media(max-width:750px){.credit-record{align-items:start;flex-direction:column}.credit-actions{width:100%}.credit-actions button{flex:1}}
+
+/* Mobile GPU budget: keep northern lights visible without animating large blurred layers simultaneously. */
+@media(max-width:750px){
+ .hero::after{filter:blur(28px);animation-duration:26s;opacity:.55;inset:-10% -8% -20% 20%}
+ .aurora-sky i{filter:blur(24px);animation-duration:28s;opacity:.42}
+ .aurora-sky i:nth-child(2){display:none}
+ .aurora-sky i:nth-child(3){opacity:.15;filter:blur(18px)}
+ .hero-art::before,.hero-art::after{animation:none;filter:blur(20px);opacity:.55}
+ .bank-card,.bank-card::before{animation:none!important}
+ .float-pill,.bank-card{will-change:auto}
+ .receipt-overlay{backdrop-filter:blur(3px)}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
