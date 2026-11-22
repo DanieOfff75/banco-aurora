@@ -111,8 +111,8 @@ $('#checkoutForm').onsubmit=async e=>{
  e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;
  const id=location.pathname.split('/')[2];
  try{const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize',{method:'POST',body:JSON.stringify(formObject(form))});
-  $('#checkoutResult').textContent='Pago aprobado. Referencia: '+r.reference;
   form.reset();await refreshCheckout();
+  $('#checkoutResult').textContent='Pago aprobado. Referencia: '+r.reference;
  }catch(err){$('#checkoutResult').textContent=err.message;}finally{btn.disabled=false;}
 };
 let setupToken='';
