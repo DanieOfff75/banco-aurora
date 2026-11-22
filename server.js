@@ -145,7 +145,21 @@ async function move(c,{actor,kind,amount,from,to,description,destination,key}){
 app.post('/api/staff/deposit',auth,role('staff'),guardPassword,async(req,res)=>{try{
  const a=await pool.query('SELECT id FROM accounts WHERE account_no=$1 OR branch_account_no=$1 OR interbank_demo_id=$1',[req.body?.accountNo]);if(!a.rows[0])fail('Cuenta no encontrada');
  const amount=parseCents(req.body?.amount);const key=String(req.body?.key||'');if(!/^[a-zA-Z0-9_-]{12,80}$/.test(key))fail('Identificador de operación inválido');
- const r=await tx(c=>move(c,{actor:req.user.id,kind:'deposit',amount,to:a.rows[0].id,description:'Depósito de ventanilla',key}));res.json(r);
+ const isInstitutional=req.body?.purpose==='ithla_cash_transfer';
+ if(isInstitutional&&!verifyTotp(req.user.totp_secret,String(req.body?.code||'')))fail('Para depósitos de caja ITHLA se requiere el autenticador de sucursal',403);
+ const r=await tx(async c=>{
+   let merchant=null;
+   if(isInstitutional){
+     const m=await c.query("SELECT id,destination_account_id FROM merchant_links WHERE merchant_key='ITHLA' AND status='active'");
+     merchant=m.rows[0];
+     if(!merchant||merchant.destination_account_id!==a.rows[0].id)fail('Solo se permite depositar caja ITHLA en la cuenta institucional autorizada',422);
+   }
+   const result=await move(c,{actor:req.user.id,kind:'deposit',amount,to:a.rows[0].id,
+     description:isInstitutional?'Depósito de caja institucional ITHLA · traspaso a banco':'Depósito de ventanilla',key});
+   if(isInstitutional)await c.query("INSERT INTO institutional_cash_deposits(operation_id,merchant_link_id,registered_by) VALUES($1,$2,$3) ON CONFLICT(operation_id) DO NOTHING",
+     [result.operationId,merchant.id,req.user.id]);
+   return {...result,institutionalCashDeposit:isInstitutional};
+ });res.json(r);
  }catch(e){err(res,e);}});
 app.post('/api/transfer',auth,role('client'),guardPassword,async(req,res)=>{try{
  const {fromAccount,toAccount,destinationBank,amount,description,code,key}=req.body||{};
