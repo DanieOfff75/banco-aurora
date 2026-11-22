@@ -14,6 +14,59 @@ const cookies=req=>Object.fromEntries((req.headers.cookie||'').split(';').filter
 function setSessionCookie(res,token){res.cookie('aurora_session',token,{httpOnly:true,secure:process.env.SESSION_SECURE==='true',sameSite:'strict',maxAge:8*60*60*1000,path:'/'});}
 function err(res,error){const e=error instanceof Error?error:new Error('Error inesperado');if(e.public) return res.status(e.status||400).json({error:e.message});console.error('Operation failure',e);return res.status(500).json({error:'No fue posible completar la operación'});}
 function fail(message,status=400){const e=new Error(message);e.status=status;e.public=true;throw e;}
+
+/* One-time, time-limited first-operator enrollment. No password or TOTP seed is stored in source control. */
+function toBase32(hex){
+ const chars='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,buffer=0,out='';
+ for(const b of Buffer.from(hex,'hex')){buffer=(buffer<<8)|b;bits+=8;while(bits>=5){out+=chars[(buffer>>>(bits-5))&31];bits-=5;}}
+ if(bits)out+=chars[(buffer<<(5-bits))&31];return out;
+}
+function requireBootstrap(row,token){
+ if(!row||row.used_at||new Date(row.expires_at).getTime()<Date.now()||
+   typeof token!=='string'||token.length>128)fail('La activación ya no está disponible',403);
+ const a=Buffer.from(row.token_hash,'hex'),b=Buffer.from(sha256(token),'hex');
+ if(a.length!==b.length||!crypto.timingSafeEqual(a,b))fail('Código de activación inválido',403);
+}
+app.get('/api/setup/status',async(req,res)=>{try{
+ const r=await pool.query("SELECT EXISTS(SELECT 1 FROM users WHERE role='staff' AND staff_active=true) AS active, EXISTS(SELECT 1 FROM bank_bootstrap WHERE id=1 AND used_at IS NULL AND expires_at>now()) AS available");
+ res.json({enabled:!r.rows[0].active&&r.rows[0].available});
+ }catch(e){err(res,e);}});
+app.post('/api/setup/start',throttle,async(req,res)=>{try{
+ const {token,email,password}=req.body||{};
+ const mail=String(email||'').trim().toLowerCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)||mail.length>180)fail('Correo electrónico inválido');
+ const hash=hashPassword(password);
+ const result=await tx(async c=>{
+   const r=await c.query('SELECT * FROM bank_bootstrap WHERE id=1 FOR UPDATE');const b=r.rows[0];requireBootstrap(b,token);
+   const active=await c.query("SELECT EXISTS(SELECT 1 FROM users WHERE role='staff' AND staff_active=true) AS yes");
+   if(active.rows[0].yes)fail('El administrador inicial ya está activo',409);
+   const secret=newTotpSecret();
+   let user;
+   if(b.claimed_by){
+     const updated=await c.query("UPDATE users SET email=$1,password_hash=$2,totp_secret=$3,staff_active=false,must_change_password=false WHERE id=$4 AND role='staff' RETURNING id",[mail,hash,secret,b.claimed_by]);user=updated.rows[0];
+   }else{
+     const created=await c.query("INSERT INTO users(email,password_hash,role,totp_secret,staff_active) VALUES($1,$2,'staff',$3,false) RETURNING id",[mail,hash,secret]);user=created.rows[0];
+     await c.query('UPDATE bank_bootstrap SET claimed_by=$1 WHERE id=1',[user.id]);
+   }
+   if(!user)fail('No fue posible iniciar la activación');
+   return {totpSecret:toBase32(secret),email:mail};
+ });
+ res.json(result);
+ }catch(e){err(res,e);}});
+app.post('/api/setup/activate',throttle,async(req,res)=>{try{
+ const {token,code}=req.body||{};
+ await tx(async c=>{
+   const r=await c.query('SELECT * FROM bank_bootstrap WHERE id=1 FOR UPDATE');const b=r.rows[0];requireBootstrap(b,token);
+   if(!b.claimed_by)fail('Primero registra el administrador');
+   const user=await c.query("SELECT * FROM users WHERE id=$1 AND role='staff' FOR UPDATE",[b.claimed_by]);
+   if(!user.rows[0]||!verifyTotp(user.rows[0].totp_secret,String(code||'')))fail('Código del autenticador incorrecto',403);
+   await c.query('UPDATE users SET staff_active=true WHERE id=$1',[b.claimed_by]);
+   await c.query('UPDATE bank_bootstrap SET used_at=now(),token_hash=NULL WHERE id=1');
+   await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'bootstrap_staff',$1)",[b.claimed_by]);
+ });
+ res.json({ok:true});
+ }catch(e){err(res,e);}});
+
 const limited=new Map();function throttle(req,res,next){const key=req.ip+'|'+(req.body?.email||'');const now=Date.now();const state=limited.get(key)||{n:0,until:now+60000};if(now>state.until){state.n=0;state.until=now+60000;}state.n++;limited.set(key,state);if(state.n>12)return res.status(429).json({error:'Demasiados intentos, inténtalo más tarde'});next();}
 app.use('/api',(req,res,next)=>{if(['POST','PATCH','PUT','DELETE'].includes(req.method)){
   const origin=req.headers.origin;const host=req.headers.host;
@@ -34,6 +87,7 @@ app.post('/api/login',throttle,async(req,res)=>{try{
    if(u)await pool.query(`UPDATE users SET failed_attempts=failed_attempts+1,locked_until=CASE WHEN failed_attempts>=4 THEN now()+interval '15 minutes' ELSE locked_until END WHERE id=$1`,[u.id]);
    fail('Credenciales inválidas o acceso temporalmente bloqueado',401);
  }
+ if(u.role==='staff'&&!u.staff_active)fail('La cuenta de sucursal no ha sido activada',403);
  if(u.totp_secret&&!verifyTotp(u.totp_secret,code))fail('Código de verificación inválido',401);
  await pool.query('UPDATE users SET failed_attempts=0,locked_until=NULL WHERE id=$1',[u.id]);
  const token=newToken();await pool.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '8 hours')",[u.id,sha256(token)]);
@@ -99,7 +153,7 @@ app.post('/api/transfer',auth,role('client'),guardPassword,async(req,res)=>{try{
  }catch(e){err(res,e);}});
 app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
 app.use(express.static(path.join(root,'public')));
-app.get(['/','/app','/access/admin'],(req,res)=>res.sendFile(path.join(root,'public','index.html')));
+app.get(['/','/app','/access/admin','/setup'],(req,res)=>res.sendFile(path.join(root,'public','index.html')));
 app.use((req,res)=>res.status(404).json({error:'Ruta no encontrada'}));
 export default app;
 if(!process.env.VERCEL){const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log('Banco Aurora en puerto '+port));}
