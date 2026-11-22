@@ -7,7 +7,12 @@
 <section class="security-strip" id="seguridad"><div><span class="eyebrow">CONFIANZA DIGITAL</span><h2>Tu cuenta. Tu control.</h2><p>Sesiones protegidas, verificación de movimientos y acceso separado para personal de sucursal.</p></div><span class="security-art">✧</span></section>
 </section>
 <section id="loginView" class="view auth-layout" hidden><div class="auth-aside"><span class="eyebrow">BIENVENIDO A AURORA</span><h2>Tu siguiente movimiento empieza aquí.</h2><p>Consulta tu cuenta y administra tus finanzas desde un espacio personal.</p><div class="aside-drawing">A<span>✧</span></div></div><div class="auth-panel"><button class="back" data-route="/">← Volver al inicio</button><span class="eyebrow dark" id="loginEyebrow">ACCESO PERSONAL</span><h2 id="loginTitle">Ingresa a tu cuenta</h2><p>Introduce las credenciales entregadas durante tu alta.</p><form id="loginForm"><label>Correo electrónico<input name="email" type="email" required autocomplete="username" placeholder="correo@ejemplo.com"></label><label>Contraseña<input name="password" type="password" required autocomplete="current-password" placeholder="Tu contraseña"></label><label>Código de autenticador<input name="code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="000000"></label><button class="primary full">Ingresar a mi espacio <span>→</span></button></form><div class="form-note">¿Aún no tienes cuenta? Acude al módulo de sucursal para registrar tu expediente.</div><p class="alert" id="loginAlert" role="alert" hidden></p></div></section>
-<section id="customerView" class="view portal" hidden><div class="portal-heading"><div><span class="eyebrow dark">MI BANCA DIGITAL</span><h2>Bienvenido a tu espacio</h2><p id="customerEmail"></p></div><button class="subtle logout">Cerrar sesión</button></div><div class="portal-grid"><aside class="side-menu"><strong>MI ESPACIO</strong><a href="#accountsPanel">▣ &nbsp; Mis cuentas</a><a href="#transferPanel">⇄ &nbsp; Transferir</a><a href="#historyPanel">◷ &nbsp; Movimientos</a><a href="#polarPanel">❄️ &nbsp; Clave Polar</a><a href="#creditPanel">✧ &nbsp; Créditos</a></aside><div class="portal-content"><div id="forcePassword" class="panel" hidden><h3>Establece tu contraseña personal</h3><p>Por seguridad, cambia la clave temporal antes de realizar operaciones.</p><form class="inline-form" id="passwordForm"><input name="oldPassword" type="password" placeholder="Contraseña temporal" required><input name="newPassword" type="password" placeholder="Nueva contraseña (12 caracteres mínimo)" required minlength="12"><button class="primary">Actualizar contraseña</button></form></div><section id="accountsPanel"><div class="section-head"><h3>Mis cuentas</h3><button class="subtle" id="reloadCustomer">Actualizar ↻</button></div><div class="account-grid" id="customerAccounts"></div></section><section id="polarPanel" class="panel polar-panel">
+<section id="customerView" class="view portal" hidden><div class="portal-heading"><div><span class="eyebrow dark">MI BANCA DIGITAL</span><h2>Bienvenido a tu espacio</h2><p id="customerEmail"></p></div><button class="subtle logout">Cerrar sesión</button></div><div class="portal-grid"><aside class="side-menu"><strong>MI ESPACIO</strong><a href="#accountsPanel">▣ &nbsp; Mis cuentas</a><a href="#transferPanel">⇄ &nbsp; Transferir</a><a href="#historyPanel">◷ &nbsp; Movimientos</a><a href="#polarPanel">❄️ &nbsp; Clave Polar</a><a href="#creditPanel">✧ &nbsp; Créditos</a><a href="#contractsPanel">✒ &nbsp; Mis contratos</a></aside><div class="portal-content"><div id="forcePassword" class="panel" hidden><h3>Establece tu contraseña personal</h3><p>Por seguridad, cambia la clave temporal antes de realizar operaciones.</p><form class="inline-form" id="passwordForm"><input name="oldPassword" type="password" placeholder="Contraseña temporal" required><input name="newPassword" type="password" placeholder="Nueva contraseña (12 caracteres mínimo)" required minlength="12"><button class="primary">Actualizar contraseña</button></form></div><section id="accountsPanel"><div class="section-head"><h3>Mis cuentas</h3><button class="subtle" id="reloadCustomer">Actualizar ↻</button></div><div class="account-grid" id="customerAccounts"></div></section><section id="contractsPanel" class="panel aurora-contract-list">
+<div class="section-head"><div><span class="eyebrow dark">DOCUMENTACIÓN PERSONAL</span><h3>✦ Mis contratos Aurora</h3></div>
+<button class="subtle" id="reloadContracts" type="button">Actualizar</button></div>
+<p>Cada cuenta conserva su ejemplar de apertura. Consulta las cláusulas y guarda una copia en PDF desde tu teléfono.</p>
+<div id="customerContracts" class="contracts-list"><p>Consulta tus contratos al iniciar sesión.</p></div></section>
+<section id="polarPanel" class="panel polar-panel">
 <div class="section-head"><div><span class="eyebrow dark">SEGURIDAD PERSONAL</span><h3>❄️ Clave Polar</h3></div><span class="polar-status" id="polarStatus">Consultando…</span></div>
 <p>Tu firma de cuatro dígitos para transferencias y pagos dentro de Aurora. La activas una sola vez usando tu autenticador. Nunca compartas tu clave.</p>
 <form id="polarForm" class="two-col">
@@ -39,6 +44,7 @@
 <button type="button" class="staff-tab" data-staff-section="cards" aria-pressed="false">💳 Tarjetas</button>
 <button type="button" class="staff-tab" data-staff-section="credits" aria-pressed="false">📑 Créditos</button>
 <button type="button" class="staff-tab" data-staff-section="merchants" aria-pressed="false">🔗 Convenios</button>
+<button type="button" class="staff-tab" data-staff-section="contracts" aria-pressed="false">📜 Contratos</button>
 </nav><div class="staff-panel" data-section="registration"><section class="panel"><h3>Alta de cliente</h3><form id="customerForm" class="two-col"><label>Tipo de persona<select name="kind" required><option value="personal">Persona física</option><option value="business">Persona moral / empresa</option></select></label><label>Tipo de cuenta<select name="accountKind"><option value="checking">Cuenta corriente</option><option value="savings">Cuenta de ahorro</option><option value="business">Cuenta empresarial</option></select></label><label class="full-row">Nombre completo o razón social<input name="legalName" minlength="5" required></label><label>Correo electrónico<input name="email" type="email" required></label><label>RFC (opcional)<input name="taxId" maxlength="20"></label>
 <div class="full-row" id="newDebitChoice">
 <label>¿Desea tarjeta de débito virtual al abrir la cuenta?
@@ -46,7 +52,18 @@
 <div id="newCardOptions" hidden><p class="small-muted">Aurora Esencial está disponible desde la apertura; las demás categorías se habilitan al cumplir sus requisitos.</p>
 <label>Producto solicitado<select name="cardProduct" id="newCardProduct"><option value="base">Aurora Esencial · Sin requisitos adicionales</option></select></label>
 <div id="newCardTierGuide" class="tier-guide"></div></div></div>
-<div class="full-row"><button class="primary" type="submit">Crear cliente y cuenta →</button></div></form><div class="credential-result" id="newCredentials" hidden></div></section></div><div class="staff-panel" data-section="deposits" hidden><section class="panel"><h3>Depósito en ventanilla</h3><p>Registra una entrada de saldo de operación interna.</p><form id="depositForm"><label>Cuenta destino<input name="accountNo" required placeholder="Número de cuenta"></label><label>Monto (MXN)<input name="amount" required inputmode="decimal" placeholder="0.00"></label>
+<div class="full-row"><button class="primary" type="submit">Crear cliente y cuenta →</button></div></form><div class="credential-result" id="newCredentials" hidden></div></section></div><div class="staff-panel" data-section="contracts" hidden>
+<section class="panel"><div class="section-head"><div><span class="eyebrow dark">ARCHIVO DOCUMENTAL</span><h3>Contratos de apertura</h3></div>
+<button id="staffContractsReload" type="button" class="subtle">Actualizar</button></div>
+<p>El contrato se expide automáticamente con cada alta y conserva su versión. Puedes consultar y entregar su copia; la aceptación corresponde al titular.</p>
+<div id="staffContracts" class="contracts-list">Cargando contratos…</div></section>
+<section class="panel"><h3>Expedir contrato de cuenta anterior</h3>
+<p>Para cuentas abiertas antes de esta actualización, identifica la cuenta y confirma con el autenticador de sucursal. No modifica saldos ni datos de su titular.</p>
+<form id="issueOldContractForm" class="two-col"><label>Cuenta existente
+<select name="accountId" id="oldContractAccount" required><option value="">Selecciona una cuenta</option></select></label>
+<label>Código del autenticador de sucursal<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+<div class="full-row"><button class="primary" type="submit">Emitir contrato histórico</button></div></form></section></div>
+<div class="staff-panel" data-section="deposits" hidden><section class="panel"><h3>Depósito en ventanilla</h3><p>Registra una entrada de saldo de operación interna.</p><form id="depositForm"><label>Cuenta destino<input name="accountNo" required placeholder="Número de cuenta"></label><label>Monto (MXN)<input name="amount" required inputmode="decimal" placeholder="0.00"></label>
 <label>Tipo de depósito<select name="purpose" id="depositPurpose">
 <option value="normal">Depósito ordinario</option>
 <option value="ithla_cash_transfer">Traslado de efectivo ITHLA → Cuenta bancaria Aurora</option>
@@ -98,6 +115,18 @@
 <label>❄️ Clave Polar<input name="code" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required placeholder="••••"></label></div>
 <button class="primary full" type="submit">Autorizar pago en Aurora</button></form>
 <div id="checkoutResult" class="checkout-result" role="status"></div>
+</div></section><section id="contractOverlay" class="contract-overlay" hidden role="dialog" aria-modal="true" aria-label="Contrato Banco Aurora">
+<div class="contract-shell"><div class="contract-actions">
+<span class="contract-actions-title">✦ Contrato Banco Aurora</span>
+<button class="subtle" id="contractPrint" type="button">Imprimir / Guardar PDF</button>
+<button class="subtle" id="contractClose" type="button" aria-label="Cerrar contrato">✕</button></div>
+<div id="contractDocument" class="contract-document"></div>
+<div class="contract-accept" id="contractAcceptance" hidden>
+<h3>Constancia de conformidad del titular</h3>
+<p>Al confirmar, declaras haber leído las condiciones internas del simulador. Esto no equivale a una firma bancaria real.</p>
+<form id="contractAcceptForm"><label><input type="checkbox" name="accept" required> He leído el contrato y acepto las condiciones de uso de Banco Aurora como simulador.</label>
+<label>Tu código de seis dígitos de autenticador<input type="text" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+<button type="submit" class="primary">Confirmar aceptación</button></form></div>
 </div></section><section id="bankReceiptOverlay" class="receipt-overlay" hidden aria-label="Comprobante de operación">
 <div class="receipt-sheet">
 <div class="receipt-close-row"><span>COMPROBANTE DE OPERACIÓN</span><button type="button" class="subtle" id="receiptClose">✕ Cerrar</button></div>
