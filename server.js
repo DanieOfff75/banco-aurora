@@ -6,6 +6,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {sha256,hashPassword,checkPassword,newToken,newTotpSecret,verifyTotp,parseCents,centsToMoney} from './crypto.js';
 import {registerVirtualBanking} from './lib/virtual-banking.js';
+import {registerPolar,verifyPolarCode} from './lib/polar.js';
 const {Pool}=pg;
 if(!process.env.DATABASE_URL)throw new Error('Configura DATABASE_URL antes de iniciar');
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSL==='true'?{rejectUnauthorized:true}:undefined,max:10});
@@ -101,8 +102,8 @@ app.get('/api/me',auth,(req,res)=>res.json({email:req.user.email,role:req.user.r
 app.post('/api/password',auth,async(req,res)=>{try{const old=req.body?.oldPassword,updated=req.body?.newPassword;const r=await pool.query('SELECT password_hash FROM users WHERE id=$1',[req.user.id]);if(!checkPassword(old,r.rows[0].password_hash))fail('Contraseña anterior incorrecta',403);const hash=hashPassword(updated);await pool.query('UPDATE users SET password_hash=$1,must_change_password=false WHERE id=$2',[hash,req.user.id]);res.json({ok:true});}catch(e){err(res,e);}});
 app.get('/api/accounts',auth,guardPassword,async(req,res)=>{try{
  const customer=req.user.role==='client'?req.user.customer_id:null;
- const query=customer?`SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.kind,a.status,a.currency,c.legal_name,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN postings p ON p.account_id=a.id WHERE a.customer_id=$1 GROUP BY a.id,c.legal_name ORDER BY a.created_at DESC`:
- `SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.kind,a.status,a.currency,c.legal_name,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN postings p ON p.account_id=a.id GROUP BY a.id,c.legal_name ORDER BY a.created_at DESC LIMIT 100`;
+ const query=customer?`SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.branch_route_demo,a.kind,a.status,a.currency,c.legal_name,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN postings p ON p.account_id=a.id WHERE a.customer_id=$1 GROUP BY a.id,c.legal_name ORDER BY a.created_at DESC`:
+ `SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.branch_route_demo,a.kind,a.status,a.currency,c.legal_name,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN postings p ON p.account_id=a.id GROUP BY a.id,c.legal_name ORDER BY a.created_at DESC LIMIT 100`;
  const r=await pool.query(query,customer?[customer]:[]);res.json(r.rows.map(x=>({...x,balance:m(x.balance)})));
  }catch(e){err(res,e);}});
 app.get('/api/operations',auth,guardPassword,async(req,res)=>{try{
@@ -139,19 +140,19 @@ async function move(c,{actor,kind,amount,from,to,description,destination,key}){
  await c.query('INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,$2,$3)',[actor,kind,id]);return {operationId:id,reference:op.rows[0].receipt_reference,repeat:false};
 }
 app.post('/api/staff/deposit',auth,role('staff'),guardPassword,async(req,res)=>{try{
- const a=await pool.query('SELECT id FROM accounts WHERE account_no=$1 OR branch_account_no=$1 OR interbank_demo_id=$1 OR branch_account_no=$1 OR interbank_demo_id=$1',[req.body?.accountNo]);if(!a.rows[0])fail('Cuenta no encontrada');
+ const a=await pool.query('SELECT id FROM accounts WHERE account_no=$1 OR branch_account_no=$1 OR interbank_demo_id=$1',[req.body?.accountNo]);if(!a.rows[0])fail('Cuenta no encontrada');
  const amount=parseCents(req.body?.amount);const key=String(req.body?.key||'');if(!/^[a-zA-Z0-9_-]{12,80}$/.test(key))fail('Identificador de operación inválido');
  const r=await tx(c=>move(c,{actor:req.user.id,kind:'deposit',amount,to:a.rows[0].id,description:'Depósito de ventanilla',key}));res.json(r);
  }catch(e){err(res,e);}});
 app.post('/api/transfer',auth,role('client'),guardPassword,async(req,res)=>{try{
  const {fromAccount,toAccount,destinationBank,amount,description,code,key}=req.body||{};
- if(!verifyTotp(req.user.totp_secret,code))fail('Código de verificación incorrecto',403);
+ await verifyPolarCode(pool,req.user.id,code);
  if(!/^[a-zA-Z0-9_-]{12,80}$/.test(String(key||'')))fail('Identificador de operación inválido');
  if(String(description||'').length>150)fail('Concepto demasiado largo');
  const f=await pool.query('SELECT id FROM accounts WHERE (account_no=$1 OR branch_account_no=$1 OR interbank_demo_id=$1) AND customer_id=$2',[fromAccount,req.user.customer_id]);if(!f.rows[0])fail('Cuenta origen no autorizada',403);
  const external=destinationBank&&destinationBank!=='AURORA';let targetId=null;
  if(external){if(!/^[0-9]{16,18}$/.test(String(toAccount||''))||String(destinationBank).length>50)fail('Datos de destino inválidos');}
- else{const t=await pool.query('SELECT id FROM accounts WHERE account_no=$1',[toAccount]);if(!t.rows[0])fail('Cuenta destino no encontrada');targetId=t.rows[0].id;if(targetId===f.rows[0].id)fail('Origen y destino deben ser diferentes');}
+ else{const t=await pool.query('SELECT id FROM accounts WHERE account_no=$1 OR branch_account_no=$1 OR interbank_demo_id=$1',[toAccount]);if(!t.rows[0])fail('Cuenta destino no encontrada');targetId=t.rows[0].id;if(targetId===f.rows[0].id)fail('Origen y destino deben ser diferentes');}
  const r=await tx(c=>move(c,{actor:req.user.id,kind:external?'external':'internal',from:f.rows[0].id,to:targetId,amount:parseCents(amount),description:String(description||'Transferencia'),destination:external?`${destinationBank} · ${toAccount}`:toAccount,key}));res.json(r);
  }catch(e){err(res,e);}});
 // Verified operation details are private: staff or an owner of a posted account only.
@@ -167,7 +168,8 @@ app.get('/api/receipts/:reference',auth,guardPassword,async(req,res)=>{try{
  amount:centsToMoney(op.amount_cents),currency:'MXN',createdAt:op.created_at,status:'confirmed',
  destination:op.destination_label||null});
  }catch(e){err(res,e);}});
-registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move});
+registerPolar({app,pool,auth,guardPassword});
+registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move,verifyPolarCode});
 app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
 app.use(express.static(path.join(root,'public')));
 app.get(['/','/app','/access/admin','/setup','/login','/checkout/:id'],(req,res)=>res.sendFile(path.join(root,'public','index.html')));
