@@ -30,8 +30,8 @@ function documentHtml(d){
  section.clauses.map(x=>'<div class="contract-clause"><h4>'+esc(x.title)+'</h4><p>'+esc(x.text)+'</p></div>').join('')+'</section>').join('')+
  '<section class="contract-chapter"><h3>ANEXO A · Condiciones del producto</h3><dl class="aurora-contract-grid">'+
  doc.annex.map(x=>detail(x.name,x.value)).join('')+'</dl></section>'+
- accountCardSection+'<section class="contract-chapter"><h3>ANEXO B · Expedición y constancia</h3>'+
- '<p>El presente ejemplar se genera mediante un procedimiento automatizado de Banco Aurora. Su emisión no constituye firma del cliente. La aceptación se conserva por separado cuando el titular la confirma mediante su autenticador.</p>'+
+ '<section class="contract-chapter"><h3>ANEXO B · Expedición y constancia</h3>'+
+ '<p>El presente ejemplar se genera mediante un procedimiento automatizado de Banco Aurora. Su emisión no constituye firma del cliente. La aceptación se conserva por separado cuando el titular la confirma mediante Clave Polar o, mientras no esté activada, mediante el autenticador inicial.</p>'+
  '<dl class="aurora-contract-grid">'+detail('Folio documental',d.folio)+detail('Versión',d.version)+
  detail('Huella SHA-256',d.sha256)+detail('Fecha de expedición',date(d.issuedAt))+
  detail('Constancia de aceptación',d.acceptedAt?'Aceptado el '+date(d.acceptedAt):'Pendiente de aceptación')+
