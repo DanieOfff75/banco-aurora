@@ -43,3 +43,8 @@ create index if not exists idx_access_recovery_account
 alter table public.access_recovery_requests add column if not exists rejection_reason text;
 alter table public.access_recovery_requests add column if not exists rejected_by uuid references public.users(id) on delete set null;
 alter table public.access_recovery_requests add column if not exists rejected_at timestamptz;
+
+-- La evidencia de recuperación solo se consulta desde el servidor autorizado.
+alter table public.access_recovery_requests enable row level security;
+revoke all on table public.access_recovery_requests from public, anon, authenticated;
+grant all on table public.access_recovery_requests to service_role;
