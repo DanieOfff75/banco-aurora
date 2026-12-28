@@ -158,7 +158,7 @@ app.post('/api/staff/customers',auth,role('staff'),guardPassword,async(req,res)=
    await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'create_customer',$2)",[req.user.id,customer]);
    return {customerId:customer,account:a.rows[0].account_no,card:debitCard,accountCredential:accountCredentialRequested?{requested:true,reference:'AUR-A-'+a.rows[0].id,accountId:a.rows[0].id}:{requested:false},contract:{id:contract.id,folio:contract.folio,issuedAt:contract.issued_at}};
  });
- res.status(201).json({...result,email:e,temporaryPassword:temp,totpSecret:secret,totpUri:`otpauth://totp/BancoAurora:${encodeURIComponent(e)}?secret=${base32(Buffer.from(secret,'hex'))}&issuer=BancoAurora&digits=6&period=30`});
+ res.status(201).json({...result,email:e,temporaryPassword:temp,totpSecret:toBase32(secret),totpUri:`otpauth://totp/BancoAurora:${encodeURIComponent(e)}?secret=${base32(Buffer.from(secret,'hex'))}&issuer=BancoAurora&digits=6&period=30`});
  }catch(e){err(res,e);}});
 function base32(buf){const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,val=0,out='';for(const b of buf){val=(val<<8)|b;bits+=8;while(bits>=5){out+=alphabet[(val>>>(bits-5))&31];bits-=5;}}if(bits)out+=alphabet[(val<<(5-bits))&31];return out;}
 async function move(c,{actor,kind,amount,from,to,description,destination,key}){
@@ -323,7 +323,7 @@ app.post('/api/recover-access',throttle,async(req,res)=>{try{
   return {email:user.rows[0].email,folio:row.folio};
  });
  const totpUri='otpauth://totp/BancoAurora:'+encodeURIComponent(result.email)+'?secret='+base32(Buffer.from(secret,'hex'))+'&issuer=BancoAurora&digits=6&period=30';
- res.setHeader('Cache-Control','no-store');res.json({ok:true,folio:result.folio,totpSecret:secret,totpUri,message:'Acceso restablecido. Configura este autenticador y después activa una nueva Clave Polar.'});
+ res.setHeader('Cache-Control','no-store');res.json({ok:true,folio:result.folio,totpSecret:toBase32(secret),totpUri,message:'Acceso restablecido. Configura este autenticador y después activa una nueva Clave Polar.'});
  }catch(e){err(res,e);}});
 registerPolar({app,pool,auth,guardPassword,throttle});
 registerContracts({app,pool,auth,guardPassword,role,tx,throttle,verifyPolarCode});
