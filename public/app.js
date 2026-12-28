@@ -284,7 +284,7 @@ async function decideCredit(id,decision){
  const code=prompt('Código de seis dígitos del autenticador de sucursal');if(!code)return;
  const note=prompt('Motivo y observaciones de la decisión (mínimo 8 caracteres)');if(!note||note.trim().length<8)return;
  const payload={decision,code,note:note.trim()};
- if(decision==='approved'){payload.annualRateBps=Number(prompt('Tasa anual en puntos base (2400 = 24%). Sugerencia: 2400','2400'));if(!Number.isInteger(payload.annualRateBps))return;const amount=prompt('Monto aprobado en MXN (vacío para usar el solicitado)');if(amount)payload.approvedAmount=amount;}
+ if(decision==='approved'){const rateText=prompt('Tasa anual en puntos base (2400 = 24%). Sugerencia: 2400','2400');if(rateText===null)return;payload.annualRateBps=rateText.trim()===''?2400:Number(rateText);if(!Number.isInteger(payload.annualRateBps))return;const amount=prompt('Monto aprobado en MXN (vacío para usar el solicitado)');if(amount===null)return;if(amount.trim())payload.approvedAmount=amount.trim();}
  try{const r=await api('/staff/credit/'+encodeURIComponent(id)+'/underwrite',{method:'POST',body:JSON.stringify(payload)});notify(decision==='approved'?'Oferta creada: '+r.monthlyPayment+' MXN al mes. El cliente debe aceptarla para recibir fondos.':'Solicitud rechazada.');await refreshStaffCreditApplications();}
  catch(e){notify(e.message);}
 }
@@ -350,7 +350,7 @@ async function refreshStaffCreditCardApplications(){
 async function decideCreditCardApplication(id,decision){
  const code=prompt('Código del autenticador de sucursal');if(!code)return;const note=prompt('Fundamento de la decisión (mínimo 8 caracteres)');if(!note||note.trim().length<8)return;
  const payload={decision,code,note:note.trim()};
- if(decision==='approved'){payload.approvedLimit=prompt('Línea aprobada en MXN (máximo la solicitada)');payload.annualInterestBps=Number(prompt('Tasa anual en puntos base (3600 = 36%)','3600'));payload.billingCycleDay=Number(prompt('Día de corte (1 a 28)','5'));payload.paymentDueDay=Number(prompt('Día de pago (posterior al corte)','25'));}
+ if(decision==='approved'){const limit=prompt('Línea aprobada en MXN (máximo la solicitada; vacío para usar la solicitada)');if(limit===null)return;if(limit.trim())payload.approvedLimit=limit.trim();const rate=prompt('Tasa anual en puntos base (3600 = 36%)','3600');if(rate===null)return;payload.annualInterestBps=rate.trim()===''?3600:Number(rate);if(!Number.isInteger(payload.annualInterestBps))return;const cut=prompt('Día de corte (1 a 28)','5');if(cut===null)return;payload.billingCycleDay=cut.trim()===''?5:Number(cut);if(!Number.isInteger(payload.billingCycleDay))return;const due=prompt('Día de pago (posterior al corte)','25');if(due===null)return;payload.paymentDueDay=due.trim()===''?25:Number(due);if(!Number.isInteger(payload.paymentDueDay))return;}
  try{await api('/staff/credit-card-applications/'+encodeURIComponent(id)+'/decision',{method:'POST',body:JSON.stringify(payload)});notify('Resolución de tarjeta registrada. Si fue aprobada, el titular debe aceptar para activarla.');await refreshStaffCreditCardApplications();}catch(e){notify(e.message);}
 }
 $('#staffCreditCardReload').onclick=refreshStaffCreditCardApplications;
