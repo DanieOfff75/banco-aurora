@@ -109,6 +109,32 @@ app.get('/api/accounts',auth,guardPassword,async(req,res)=>{try{
  `SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.branch_route_demo,a.kind,a.status,a.currency,c.legal_name,COALESCE((d.document_json->'accountCredential'->>'requested')::boolean,false) account_credential_requested,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN LATERAL (SELECT document_json FROM account_contracts WHERE account_id=a.id ORDER BY issued_at DESC LIMIT 1) d ON true LEFT JOIN postings p ON p.account_id=a.id GROUP BY a.id,c.legal_name,d.document_json ORDER BY a.created_at DESC LIMIT 100`;
  const r=await pool.query(query,customer?[customer]:[]);res.json(r.rows.map(x=>({...x,balance:m(x.balance)})));
  }catch(e){err(res,e);}});
+function accountCredentialView(row){
+ const credential=row.document_json?.accountCredential;
+ if(!credential?.requested)fail('El titular no solicitó un tarjetón informativo para esta cuenta',409);
+ return {reference:credential.reference||'AUR-A-'+row.id,holder:row.legal_name,kind:row.kind,status:row.status,currency:row.currency,accountMasked:'•••• '+String(row.account_no||'').slice(-4),openedAt:row.created_at,warning:'Documento informativo. No acredita identidad ni autoriza operaciones.'};
+}
+app.post('/api/staff/account-card/lookup',auth,role('staff'),guardPassword,async(req,res)=>{try{
+ const reference=String(req.body?.reference||'').trim();
+ if(!reference||reference.length>100)fail('Captura una referencia válida',422);
+ let where,args;
+ const barcode=reference.match(/^AUR-A-([0-9a-f-]{36})$/i);
+ if(barcode){where='a.id=$1';args=[barcode[1]];}
+ else if(/^[0-9]{8,24}$/.test(reference)){where='(a.account_no=$1 OR a.branch_account_no=$1)';args=[reference];}
+ else fail('Escanea el código AUR-A o captura el número de cuenta',422);
+ const r=await pool.query('SELECT a.id,a.account_no,a.kind,a.status,a.currency,a.created_at,c.legal_name,d.document_json FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN account_contracts d ON d.account_id=a.id WHERE '+where+' ORDER BY d.issued_at DESC LIMIT 1',args);
+ if(!r.rows[0])fail('No se encontró la cuenta',404);
+ res.setHeader('Cache-Control','no-store');res.json(accountCredentialView(r.rows[0]));
+ }catch(e){err(res,e);}});
+app.get('/api/account-card/:id',auth,guardPassword,async(req,res)=>{try{
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.id))fail('Cuenta inválida',422);
+ if(!['client','staff'].includes(req.user.role))fail('Acceso no autorizado',403);
+ const args=req.user.role==='client'?[req.params.id,req.user.customer_id]:[req.params.id];
+ const ownership=req.user.role==='client'?' AND a.customer_id=$2':'';
+ const r=await pool.query('SELECT a.id,a.account_no,a.kind,a.status,a.currency,a.created_at,c.legal_name,d.document_json FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN account_contracts d ON d.account_id=a.id WHERE a.id=$1'+ownership+' ORDER BY d.issued_at DESC LIMIT 1',args);
+ if(!r.rows[0])fail('Cuenta no encontrada',404);
+ res.setHeader('Cache-Control','no-store');res.json(accountCredentialView(r.rows[0]));
+ }catch(e){err(res,e);}});
 app.get('/api/operations',auth,guardPassword,async(req,res)=>{try{
  const limit=30;const filter=req.user.role==='client'?`AND (a.customer_id=$1)` : '';
  const args=req.user.role==='client'?[req.user.customer_id]:[];
