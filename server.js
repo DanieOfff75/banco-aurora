@@ -78,7 +78,7 @@ app.post('/api/setup/activate',throttle,async(req,res)=>{try{
 
 
 async function auth(req,res,next){try{const token=cookies(req).aurora_session;if(!token)return res.status(401).json({error:'Inicia sesión'});
- const {rows}=await pool.query('SELECT u.id,u.email,u.role,u.customer_id,u.totp_secret,u.must_change_password FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()',[sha256(token)]);
+ const {rows}=await pool.query('SELECT u.id,u.email,u.role,u.customer_id,u.totp_secret,u.polar_pin_hash,u.must_change_password FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()',[sha256(token)]);
  if(!rows[0])return res.status(401).json({error:'Sesión vencida'});req.user=rows[0];next();}catch(e){err(res,e);}}
 function role(which){return (req,res,next)=>req.user.role===which?next():res.status(403).json({error:'Acceso no autorizado'});}
 function guardPassword(req,res,next){if(req.user.must_change_password)return res.status(403).json({error:'Actualiza tu contraseña primero'});next();}
