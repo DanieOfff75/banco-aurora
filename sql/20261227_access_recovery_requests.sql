@@ -38,3 +38,8 @@ create index if not exists idx_access_recovery_status
   on public.access_recovery_requests(status, created_at desc);
 create index if not exists idx_access_recovery_account
   on public.access_recovery_requests(account_id, created_at desc);
+
+-- Motivo y responsable de rechazo, para completar la trazabilidad del trámite.
+alter table public.access_recovery_requests add column if not exists rejection_reason text;
+alter table public.access_recovery_requests add column if not exists rejected_by uuid references public.users(id) on delete set null;
+alter table public.access_recovery_requests add column if not exists rejected_at timestamptz;
