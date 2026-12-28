@@ -94,7 +94,8 @@ app.post('/api/login',throttle,async(req,res)=>{try{
  }
  if(!['staff','client'].includes(req.body?.portal)||u.role!==req.body.portal)fail('Este tipo de cuenta requiere su portal de acceso correspondiente',403);
  if(u.role==='staff'&&!u.staff_active)fail('La cuenta de sucursal no ha sido activada',403);
- if(u.totp_secret&&!verifyTotp(u.totp_secret,code))fail('Código de verificación inválido',401);
+ const requiresAuthenticator=u.role==='staff'||(u.role==='client'&&!u.polar_pin_hash);
+ if(requiresAuthenticator&&(!u.totp_secret||!verifyTotp(u.totp_secret,code)))fail('Código de autenticador inválido. Es obligatorio hasta activar Clave Polar.',401);
  await pool.query('UPDATE users SET failed_attempts=0,locked_until=NULL WHERE id=$1',[u.id]);
  const token=newToken();await pool.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '8 hours')",[u.id,sha256(token)]);
  setSessionCookie(res,token);res.json({role:u.role,must_change_password:u.must_change_password});
@@ -104,8 +105,8 @@ app.get('/api/me',auth,(req,res)=>res.json({email:req.user.email,role:req.user.r
 app.post('/api/password',auth,async(req,res)=>{try{const old=req.body?.oldPassword,updated=req.body?.newPassword;const r=await pool.query('SELECT password_hash FROM users WHERE id=$1',[req.user.id]);if(!checkPassword(old,r.rows[0].password_hash))fail('Contraseña anterior incorrecta',403);const hash=hashPassword(updated);await pool.query('UPDATE users SET password_hash=$1,must_change_password=false WHERE id=$2',[hash,req.user.id]);res.json({ok:true});}catch(e){err(res,e);}});
 app.get('/api/accounts',auth,guardPassword,async(req,res)=>{try{
  const customer=req.user.role==='client'?req.user.customer_id:null;
- const query=customer?`SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.branch_route_demo,a.kind,a.status,a.currency,c.legal_name,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN postings p ON p.account_id=a.id WHERE a.customer_id=$1 GROUP BY a.id,c.legal_name ORDER BY a.created_at DESC`:
- `SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.branch_route_demo,a.kind,a.status,a.currency,c.legal_name,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN postings p ON p.account_id=a.id GROUP BY a.id,c.legal_name ORDER BY a.created_at DESC LIMIT 100`;
+ const query=customer?`SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.branch_route_demo,a.kind,a.status,a.currency,c.legal_name,COALESCE((d.document_json->'accountCredential'->>'requested')::boolean,false) account_credential_requested,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN LATERAL (SELECT document_json FROM account_contracts WHERE account_id=a.id ORDER BY issued_at DESC LIMIT 1) d ON true LEFT JOIN postings p ON p.account_id=a.id WHERE a.customer_id=$1 GROUP BY a.id,c.legal_name,d.document_json ORDER BY a.created_at DESC`:
+ `SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.branch_route_demo,a.kind,a.status,a.currency,c.legal_name,COALESCE((d.document_json->'accountCredential'->>'requested')::boolean,false) account_credential_requested,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN LATERAL (SELECT document_json FROM account_contracts WHERE account_id=a.id ORDER BY issued_at DESC LIMIT 1) d ON true LEFT JOIN postings p ON p.account_id=a.id GROUP BY a.id,c.legal_name,d.document_json ORDER BY a.created_at DESC LIMIT 100`;
  const r=await pool.query(query,customer?[customer]:[]);res.json(r.rows.map(x=>({...x,balance:m(x.balance)})));
  }catch(e){err(res,e);}});
 app.get('/api/operations',auth,guardPassword,async(req,res)=>{try{
@@ -115,7 +116,7 @@ app.get('/api/operations',auth,guardPassword,async(req,res)=>{try{
  res.json(r.rows.map(x=>({...x,amount:m(x.amount_cents)})));
  }catch(e){err(res,e);}});
 app.post('/api/staff/customers',auth,role('staff'),guardPassword,async(req,res)=>{try{
- const {kind,legalName,email,taxId,accountKind,wantsCard,cardProduct}=req.body||{};
+ const {kind,legalName,email,taxId,accountKind,wantsCard,cardProduct,wantsAccountCredential}=req.body||{};
  if(!['personal','business'].includes(kind)||!['checking','savings','business'].includes(accountKind)||
    (kind==='business'&&accountKind!=='business')||(kind==='business'&&wantsCard==='yes')||String(legalName||'').trim().length<5||!/^\S+@\S+\.\S+$/.test(String(email||'')))fail('Datos de alta inválidos');
  const e=String(email).toLowerCase().trim(),temp=crypto.randomBytes(16).toString('base64url'),secret=newTotpSecret();
@@ -124,11 +125,12 @@ app.post('/api/staff/customers',auth,role('staff'),guardPassword,async(req,res)=
    await c.query('INSERT INTO users(email,password_hash,role,customer_id,totp_secret,must_change_password) VALUES($1,$2,$3,$4,$5,true)',[e,hashPassword(temp),'client',customer,secret]);
    const acc='90'+String(BigInt('0x'+crypto.randomBytes(9).toString('hex'))%10000000000000000n).padStart(16,'0');
    const a=await c.query('INSERT INTO accounts(customer_id,account_no,kind) VALUES($1,$2,$3) RETURNING id,account_no',[customer,acc,accountKind]);
-   const contract=await issueContract(c,a.rows[0].id,req.user.id,kind==='personal'&&wantsCard==='yes'?(cardProduct||'base'):null);
+   const accountCredentialRequested=wantsAccountCredential==='yes';
+   const contract=await issueContract(c,a.rows[0].id,req.user.id,kind==='personal'&&wantsCard==='yes'?(cardProduct||'base'):null,accountCredentialRequested);
    let debitCard=null;
    if(kind==='personal'&&wantsCard==='yes')debitCard=await issueCard(c,{accountId:a.rows[0].id,productCode:cardProduct||'base',actorId:req.user.id});
    await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'create_customer',$2)",[req.user.id,customer]);
-   return {customerId:customer,account:a.rows[0].account_no,card:debitCard,contract:{id:contract.id,folio:contract.folio,issuedAt:contract.issued_at}};
+   return {customerId:customer,account:a.rows[0].account_no,card:debitCard,accountCredential:accountCredentialRequested?{requested:true,reference:'AUR-A-'+a.rows[0].id,accountId:a.rows[0].id}:{requested:false},contract:{id:contract.id,folio:contract.folio,issuedAt:contract.issued_at}};
  });
  res.status(201).json({...result,email:e,temporaryPassword:temp,totpSecret:secret,totpUri:`otpauth://totp/BancoAurora:${encodeURIComponent(e)}?secret=${base32(Buffer.from(secret,'hex'))}&issuer=BancoAurora&digits=6&period=30`});
  }catch(e){err(res,e);}});
@@ -188,7 +190,7 @@ app.get('/api/receipts/:reference',auth,guardPassword,async(req,res)=>{try{
  destination:op.destination_label||null});
  }catch(e){err(res,e);}});
 registerPolar({app,pool,auth,guardPassword,throttle});
-registerContracts({app,pool,auth,guardPassword,role,tx,throttle});
+registerContracts({app,pool,auth,guardPassword,role,tx,throttle,verifyPolarCode});
 registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move,verifyPolarCode});
 app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
 app.use(express.static(path.join(root,'public')));
