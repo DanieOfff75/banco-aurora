@@ -215,6 +215,108 @@ app.get('/api/receipts/:reference',auth,guardPassword,async(req,res)=>{try{
  amount:centsToMoney(op.amount_cents),currency:'MXN',createdAt:op.created_at,status:'confirmed',
  destination:op.destination_label||null});
  }catch(e){err(res,e);}});
+app.post('/api/staff/access-recovery/lookup',auth,role('staff'),guardPassword,async(req,res)=>{try{
+ const identifier=String(req.body?.identifier||'').trim();
+ if(identifier.length<4||identifier.length>180)fail('Captura correo o número de cuenta válido',422);
+ const r=await pool.query(`SELECT DISTINCT a.id account_id,a.account_no,a.branch_account_no,a.kind,a.status,c.id customer_id,c.legal_name,c.contact_email,u.id user_id,u.email
+  FROM accounts a JOIN customers c ON c.id=a.customer_id JOIN users u ON u.customer_id=c.id AND u.role='client'
+  WHERE lower(u.email)=lower($1) OR lower(c.contact_email)=lower($1) OR a.account_no=$1 OR a.branch_account_no=$1
+  ORDER BY c.legal_name,a.account_no LIMIT 30`,[identifier]);
+ res.setHeader('Cache-Control','no-store');res.json(r.rows.map(x=>({...x,account_masked:'•••• '+String(x.account_no).slice(-4)})));
+ }catch(e){err(res,e);}});
+app.post('/api/staff/access-recovery',auth,role('staff'),guardPassword,async(req,res)=>{try{
+ const accountId=String(req.body?.accountId||''),reason=String(req.body?.reason||'').trim();
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountId)||reason.length<8||reason.length>500)fail('Selecciona una cuenta e indica el motivo de recuperación',422);
+ const result=await tx(async c=>{
+  const found=await c.query(`SELECT a.id account_id,a.account_no,a.kind,a.status,c.id customer_id,c.legal_name,c.contact_email,u.id user_id,u.email
+   FROM accounts a JOIN customers c ON c.id=a.customer_id JOIN users u ON u.customer_id=c.id AND u.role='client'
+   WHERE a.id=$1 FOR UPDATE OF a,u`,[accountId]);
+  const target=found.rows[0];if(!target||target.status!=='active')fail('La cuenta no está disponible para recuperación',404);
+  const pending=await c.query("SELECT id FROM access_recovery_requests WHERE user_id=$1 AND status IN ('pending_evidence','pending_approval','approved') AND created_at>now()-interval '24 hours' LIMIT 1",[target.user_id]);
+  if(pending.rows.length)fail('Este cliente ya tiene una recuperación abierta. Consulta el folio existente.',409);
+  const folio='AUR-RC-'+new Date().getUTCFullYear()+'-'+crypto.randomBytes(5).toString('hex').toUpperCase();
+  const inserted=await c.query(`INSERT INTO access_recovery_requests(folio,customer_id,account_id,user_id,requested_by,reason,status)
+   VALUES($1,$2,$3,$4,$5,$6,'pending_evidence') RETURNING id,folio,reason,status,created_at`,
+   [folio,target.customer_id,target.account_id,target.user_id,req.user.id,reason]);
+  await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'access_recovery_requested',$2)",[req.user.id,inserted.rows[0].id]);
+  return {...inserted.rows[0],holder:target.legal_name,email:target.email,account_masked:'•••• '+String(target.account_no).slice(-4),account_kind:target.kind};
+ });
+ res.status(201).json(result);
+ }catch(e){err(res,e);}});
+app.post('/api/staff/access-recovery/:id/evidence',auth,role('staff'),guardPassword,express.raw({type:['image/jpeg','image/png','application/pdf'],limit:'2mb'}),async(req,res)=>{try{
+ const id=String(req.params.id||''),bytes=req.body;
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)||!Buffer.isBuffer(bytes)||!bytes.length||bytes.length>2097152)fail('Archivo inválido o superior a 2 MiB',422);
+ const mime=String(req.headers['content-type']||'').split(';')[0].toLowerCase();
+ const valid=(mime==='image/jpeg'&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)||
+  (mime==='image/png'&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))||
+  (mime==='application/pdf'&&bytes.subarray(0,5).toString()==='%PDF-');
+ if(!valid)fail('El archivo debe ser una fotografía JPEG/PNG o PDF válido',415);
+ const digest=crypto.createHash('sha256').update(bytes).digest('hex');
+ const updated=await tx(async c=>{
+  const current=await c.query("SELECT id,status FROM access_recovery_requests WHERE id=$1 FOR UPDATE",[id]);
+  if(!current.rows[0]||current.rows[0].status!=='pending_evidence')fail('El trámite no está esperando evidencia',409);
+  const r=await c.query(`UPDATE access_recovery_requests SET evidence_bytes=$1,evidence_mime=$2,evidence_filename=$3,evidence_sha256=$4,evidence_size=$5,evidence_uploaded_at=now(),status='pending_approval',updated_at=now()
+   WHERE id=$6 RETURNING id,folio,status,evidence_sha256,evidence_size,evidence_uploaded_at`,
+   [bytes,mime,('oficio-'+id.slice(0,8)).slice(0,40)+(mime==='application/pdf'?'.pdf':mime==='image/png'?'.png':'.jpg'),digest,bytes.length,id]);
+  await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'access_recovery_evidence_uploaded',$2)",[req.user.id,id]);
+  return r.rows[0];
+ });
+ res.json({ok:true,...updated});
+ }catch(e){err(res,e);}});
+app.get('/api/staff/access-recovery',auth,role('staff'),guardPassword,async(req,res)=>{try{
+ const r=await pool.query(`SELECT r.id,r.folio,r.reason,r.status,r.created_at,r.evidence_uploaded_at,r.approved_at,r.completed_at,
+  c.legal_name,c.contact_email,a.account_no
+  FROM access_recovery_requests r JOIN customers c ON c.id=r.customer_id JOIN accounts a ON a.id=r.account_id
+  ORDER BY r.created_at DESC LIMIT 100`);
+ res.setHeader('Cache-Control','no-store');res.json(r.rows.map(x=>({...x,account_masked:'•••• '+String(x.account_no).slice(-4)})));
+ }catch(e){err(res,e);}});
+app.get('/api/staff/access-recovery/:id/evidence',auth,role('staff'),guardPassword,async(req,res)=>{try{
+ const r=await pool.query('SELECT folio,evidence_bytes,evidence_mime,evidence_filename FROM access_recovery_requests WHERE id=$1',[req.params.id]);
+ const row=r.rows[0];if(!row?.evidence_bytes)fail('No existe evidencia digital para este trámite',404);
+ await pool.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'access_recovery_evidence_viewed',$2)",[req.user.id,req.params.id]);
+ res.setHeader('Cache-Control','no-store, private');res.setHeader('X-Content-Type-Options','nosniff');
+ res.setHeader('Content-Type',row.evidence_mime);res.setHeader('Content-Disposition','inline; filename="'+String(row.evidence_filename||'evidencia').replace(/[^a-zA-Z0-9._-]/g,'_')+'"');
+ res.send(row.evidence_bytes);
+ }catch(e){err(res,e);}});
+app.post('/api/staff/access-recovery/:id/approve',auth,role('staff'),guardPassword,throttle,async(req,res)=>{try{
+ if(!verifyTotp(req.user.totp_secret,String(req.body?.code||'')))fail('Se requiere el autenticador de sucursal para autorizar la recuperación',403);
+ const token=crypto.randomBytes(24).toString('base64url'),tokenHash=sha256(token);
+ const result=await tx(async c=>{
+  const current=await c.query("SELECT id,folio,user_id,status,evidence_bytes FROM access_recovery_requests WHERE id=$1 FOR UPDATE",[req.params.id]);
+  const row=current.rows[0];if(!row||row.status!=='pending_approval'||!row.evidence_bytes)fail('El oficio firmado debe estar cargado antes de autorizar',409);
+  const updated=await c.query(`UPDATE access_recovery_requests SET status='approved',approved_by=$1,approved_at=now(),reset_token_hash=$2,reset_token_expires_at=now()+interval '20 minutes',updated_at=now()
+   WHERE id=$3 RETURNING id,folio,reset_token_expires_at`,[req.user.id,tokenHash,row.id]);
+  await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'access_recovery_approved',$2)",[req.user.id,row.id]);
+  return updated.rows[0];
+ });
+ res.setHeader('Cache-Control','no-store');res.json({ok:true,...result,resetToken:token,expiresInMinutes:20});
+ }catch(e){err(res,e);}});
+app.post('/api/staff/access-recovery/:id/reject',auth,role('staff'),guardPassword,async(req,res)=>{try{
+ const reason=String(req.body?.reason||'').trim();if(reason.length<8)fail('Indica el motivo de rechazo',422);
+ const r=await pool.query("UPDATE access_recovery_requests SET status='rejected',updated_at=now() WHERE id=$1 AND status IN ('pending_evidence','pending_approval') RETURNING id,folio,status",[req.params.id]);
+ if(!r.rows[0])fail('Trámite no disponible para rechazo',409);
+ await pool.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'access_recovery_rejected',$2)",[req.user.id,req.params.id]);
+ res.json(r.rows[0]);
+ }catch(e){err(res,e);}});
+app.post('/api/recover-access',throttle,async(req,res)=>{try{
+ const token=String(req.body?.token||''),password=req.body?.newPassword;
+ if(token.length<24||token.length>128||typeof password!=='string'||password.length<12||password.length>128)fail('Código de recuperación o contraseña inválidos',422);
+ const secret=newTotpSecret();
+ const result=await tx(async c=>{
+  const current=await c.query("SELECT id,user_id,folio,reset_token_expires_at FROM access_recovery_requests WHERE reset_token_hash=$1 AND status='approved' AND reset_token_used_at IS NULL AND reset_token_expires_at>now() FOR UPDATE",[sha256(token)]);
+  const row=current.rows[0];if(!row)fail('El código de recuperación es inválido, venció o ya fue utilizado',403);
+  const user=await c.query("SELECT id,email FROM users WHERE id=$1 AND role='client' FOR UPDATE",[row.user_id]);
+  if(!user.rows[0])fail('Cuenta de cliente no disponible',404);
+  await c.query(`UPDATE users SET password_hash=$1,totp_secret=$2,polar_pin_hash=NULL,polar_pin_failures=0,polar_pin_locked_until=NULL,must_change_password=false,failed_attempts=0,locked_until=NULL WHERE id=$3`,
+   [hashPassword(password),secret,row.user_id]);
+  await c.query('DELETE FROM sessions WHERE user_id=$1',[row.user_id]);
+  await c.query("UPDATE access_recovery_requests SET status='completed',reset_token_hash=NULL,reset_token_used_at=now(),completed_at=now(),updated_at=now() WHERE id=$1",[row.id]);
+  await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'access_recovery_completed',$2)",[row.user_id,row.id]);
+  return {email:user.rows[0].email,folio:row.folio};
+ });
+ const totpUri='otpauth://totp/BancoAurora:'+encodeURIComponent(result.email)+'?secret='+base32(Buffer.from(secret,'hex'))+'&issuer=BancoAurora&digits=6&period=30';
+ res.setHeader('Cache-Control','no-store');res.json({ok:true,folio:result.folio,totpSecret:secret,totpUri,message:'Acceso restablecido. Configura este autenticador y después activa una nueva Clave Polar.'});
+ }catch(e){err(res,e);}});
 registerPolar({app,pool,auth,guardPassword,throttle});
 registerContracts({app,pool,auth,guardPassword,role,tx,throttle,verifyPolarCode});
 registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move,verifyPolarCode});
