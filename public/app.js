@@ -227,7 +227,7 @@ async function loadStaffCardEligibility(){
  const rows=data.products.map(p=>'<div class="staff-card-product '+(p.eligible?'is-eligible':'is-ineligible')+'"><div><b>'+escape(p.name)+'</b><span>'+escape(p.description)+'</span><small>'+escape(benefit({cashback_bps:p.cashbackBps,annual_yield_bps:p.annualYieldBps}))+'</small></div><strong>'+(p.eligible?'Disponible':'No disponible')+'</strong><small>'+escape(p.eligible?'Score '+data.score+' · cumple requisitos':p.reasons.join(' · '))+'</small></div>').join('');
  panel.innerHTML='<div class="staff-card-account"><b>'+escape(data.account.holder)+'</b><span>Cuenta '+escape(data.account.number)+' · '+escape(data.account.kind)+' · Score '+escape(data.score)+'</span></div>'+old+'<div class="staff-card-product-list"><strong>Productos que puede contratar</strong>'+rows+'</div>';
  select.innerHTML='<option value="">Selecciona un producto elegible</option>'+data.products.map(p=>'<option value="'+escape(p.code)+'" '+(p.eligible?'':'disabled')+'>'+escape(p.name)+(p.eligible?'':' · No elegible')+'</option>').join('');
- submit.disabled=!data.products.some(p=>p.eligible);
+ const firstEligible=data.products.find(p=>p.eligible);select.value=firstEligible?.code||'';submit.disabled=!firstEligible;
  }catch(e){panel.textContent=e.message;select.innerHTML='<option value="">No se pudo consultar la cuenta</option>';submit.disabled=true;}
 }
 const staffCardAccount=$('#issueCardForm')?.elements.accountNo;staffCardAccount?.addEventListener('change',loadStaffCardEligibility);staffCardAccount?.addEventListener('blur',loadStaffCardEligibility);

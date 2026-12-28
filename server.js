@@ -160,7 +160,12 @@ app.post('/api/staff/customers',auth,role('staff'),guardPassword,async(req,res)=
    let debitCard=null;
    if(kind==='personal'&&wantsCard==='yes')debitCard=await issueCard(c,{accountId:a.rows[0].id,productCode:cardProduct||'base',actorId:req.user.id});
    await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'create_customer',$2)",[req.user.id,customer]);
-   return {customerId:customer,account:a.rows[0].account_no,card:debitCard,accountCredential:accountCredentialRequested?{requested:true,reference:'AUR-A-'+a.rows[0].id,accountId:a.rows[0].id}:{requested:false},contract:{id:contract.id,folio:contract.folio,issuedAt:contract.issued_at}};
+   let credential=null;
+   if(accountCredentialRequested){
+    const issued=await c.query("INSERT INTO public.account_credentials(account_id,reference,issued_by) VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET issued_by=EXCLUDED.issued_by,issued_at=now() RETURNING reference",[a.rows[0].id,'AUR-A-'+a.rows[0].id,req.user.id]);
+    credential={requested:true,reference:issued.rows[0].reference,accountId:a.rows[0].id};
+   }
+   return {customerId:customer,account:a.rows[0].account_no,card:debitCard,accountCredential:credential||{requested:false},contract:{id:contract.id,folio:contract.folio,issuedAt:contract.issued_at}};
  });
  const totpUri=`otpauth://totp/BancoAurora:${encodeURIComponent(e)}?secret=${base32(Buffer.from(secret,'hex'))}&issuer=BancoAurora&digits=6&period=30`;const totpQrDataUrl=await QRCode.toDataURL(totpUri,{errorCorrectionLevel:'M',margin:1,width:240});res.setHeader('Cache-Control','no-store');res.status(201).json({...result,email:e,temporaryPassword:temp,totpSecret:toBase32(secret),totpUri,totpQrDataUrl});
  }catch(e){err(res,e);}});
