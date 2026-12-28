@@ -94,7 +94,7 @@ app.post('/api/login',throttle,async(req,res)=>{try{
  }
  if(!['staff','client'].includes(req.body?.portal)||u.role!==req.body.portal)fail('Este tipo de cuenta requiere su portal de acceso correspondiente',403);
  if(u.role==='staff'&&!u.staff_active)fail('La cuenta de sucursal no ha sido activada',403);
- const requiresAuthenticator=u.role==='staff'||(u.role==='client'&&!u.polar_pin_hash);
+ const requiresAuthenticator=u.role!=='client'||!u.polar_pin_hash;
  if(requiresAuthenticator&&(!u.totp_secret||!verifyTotp(u.totp_secret,code)))fail('Código de autenticador inválido. Es obligatorio hasta activar Clave Polar.',401);
  await pool.query('UPDATE users SET failed_attempts=0,locked_until=NULL WHERE id=$1',[u.id]);
  const token=newToken();await pool.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '8 hours')",[u.id,sha256(token)]);
