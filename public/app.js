@@ -285,97 +285,61 @@ $('#customerForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTar
 $('#depositForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;try{const r=await api('/staff/deposit',{method:'POST',body:JSON.stringify({...formObject(form),key:key()})});form.reset();await refreshStaff();await showReceipt(r.reference,r.institutionalCashDeposit?'Depósito institucional ITHLA confirmado':'Depósito exitoso');}catch(ex){notify(ex.message);}finally{btn.disabled=false;}};
 
 
+
 async function refreshCheckout(){
- const id=location.pathname.split('/')[2];$('#checkoutResult').textContent='';
- try{const p=await api('/checkout/'+encodeURIComponent(id));$('#checkoutMerchant').textContent=p.merchant;
-  $('#checkoutAmount').textContent='
-let setupToken='';
-async function verifySetupAvailable(){
- try{const r=await api('/setup/status');if(!r.enabled){$('#setupStartPanel').hidden=true;$('#setupVerifyPanel').hidden=true;showAlert('#setupMessage','El acceso maestro ya está activado o el código temporal ha vencido.');}}
- catch(e){showAlert('#setupMessage',e.message);}
-}
-$('#setupStartForm').onsubmit=async e=>{
- e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
- try{const data=formObject(form);setupToken=data.token;const r=await api('/setup/start',{method:'POST',body:JSON.stringify(data)});
-   $('#setupTotpSecret').textContent=r.totpSecret;$('#setupVerifyPanel').hidden=false;
-   $('#setupStartPanel').hidden=true;form.reset();notify('Añade esta clave al autenticador y confirma el código.');}
- catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
-};
-$('#setupVerifyForm').onsubmit=async e=>{
- e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
- try{await api('/setup/activate',{method:'POST',body:JSON.stringify({token:setupToken,code:form.elements.code.value})});
-   setupToken='';$('#setupTotpSecret').textContent='';form.reset();$('#setupVerifyPanel').hidden=true;
-   showAlert('#setupMessage','Administrador activado. Ya puedes acceder a tu sucursal con correo, contraseña y código TOTP.');
-   setTimeout(()=>route('/access/admin'),1800);}
- catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
-};
-
-receiptUI=configureReceipts(api,notify);
-contractUI=initAuroraContracts({api,notify});
-(async()=>{try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;}catch{}render();})();
-+Number(p.amount).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN';
+ const id=location.pathname.split('/')[2];
+ $('#checkoutResult').textContent='';
+ try{
+  const p=await api('/checkout/'+encodeURIComponent(id));
+  $('#checkoutMerchant').textContent=p.merchant;
+  $('#checkoutAmount').textContent='$'+Number(p.amount).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN';
   $('#checkoutState').textContent=p.state==='authorized'?'Pago confirmado':p.state==='expired'?'Enlace vencido':'Enlace de pago pendiente';
-  $('#checkoutPayMethods').hidden=p.state!=='created';setCheckoutMethod(checkoutMethod);
-  if(p.state!=='created'){$('#checkoutForm').hidden=true;$('#checkoutAccountForm').hidden=true;}
- }catch(e){$('#checkoutResult').textContent=e.message;$('#checkoutPayMethods').hidden=true;$('#checkoutForm').hidden=true;$('#checkoutAccountForm').hidden=true;}
+  $('#checkoutPayMethods').hidden=p.state!=='created';
+  setCheckoutMethod(checkoutMethod);
+  if(p.state!=='created'){
+   $('#checkoutForm').hidden=true;
+   $('#checkoutAccountForm').hidden=true;
+  }
+ }catch(e){
+  $('#checkoutResult').textContent=e.message;
+  $('#checkoutPayMethods').hidden=true;
+  $('#checkoutForm').hidden=true;
+  $('#checkoutAccountForm').hidden=true;
+ }
 }
-document.querySelectorAll('[data-checkout-method]').forEach(b=>b.addEventListener('click',()=>setCheckoutMethod(b.dataset.checkoutMethod)));
-$('#checkoutForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;const id=location.pathname.split('/')[2];
- try{const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize-card',{method:'POST',body:JSON.stringify(formObject(form))});form.reset();await refreshCheckout();const reward=Number(r.cashback)>0?' · Cashback acreditado: 
-let setupToken='';
-async function verifySetupAvailable(){
- try{const r=await api('/setup/status');if(!r.enabled){$('#setupStartPanel').hidden=true;$('#setupVerifyPanel').hidden=true;showAlert('#setupMessage','El acceso maestro ya está activado o el código temporal ha vencido.');}}
- catch(e){showAlert('#setupMessage',e.message);}
-}
-$('#setupStartForm').onsubmit=async e=>{
- e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
- try{const data=formObject(form);setupToken=data.token;const r=await api('/setup/start',{method:'POST',body:JSON.stringify(data)});
-   $('#setupTotpSecret').textContent=r.totpSecret;$('#setupVerifyPanel').hidden=false;
-   $('#setupStartPanel').hidden=true;form.reset();notify('Añade esta clave al autenticador y confirma el código.');}
- catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
+document.querySelectorAll('[data-checkout-method]').forEach(button=>{
+ button.addEventListener('click',()=>setCheckoutMethod(button.dataset.checkoutMethod));
+});
+$('#checkoutForm').onsubmit=async e=>{
+ e.preventDefault();
+ const form=e.currentTarget,btn=form.querySelector('button');
+ btn.disabled=true;
+ const id=location.pathname.split('/')[2];
+ try{
+  const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize-card',{method:'POST',body:JSON.stringify(formObject(form))});
+  form.reset();
+  await refreshCheckout();
+  const reward=Number(r.cashback)>0?' · Cashback acreditado: $'+Number(r.cashback).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN':'';
+  $('#checkoutResult').textContent='Pago aprobado con tarjeta Aurora. Referencia: '+r.reference+reward;
+ }catch(err){
+  $('#checkoutResult').textContent=err.message;
+ }finally{btn.disabled=false;}
 };
-$('#setupVerifyForm').onsubmit=async e=>{
- e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
- try{await api('/setup/activate',{method:'POST',body:JSON.stringify({token:setupToken,code:form.elements.code.value})});
-   setupToken='';$('#setupTotpSecret').textContent='';form.reset();$('#setupVerifyPanel').hidden=true;
-   showAlert('#setupMessage','Administrador activado. Ya puedes acceder a tu sucursal con correo, contraseña y código TOTP.');
-   setTimeout(()=>route('/access/admin'),1800);}
- catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
+$('#checkoutAccountForm').onsubmit=async e=>{
+ e.preventDefault();
+ const form=e.currentTarget,btn=form.querySelector('button');
+ btn.disabled=true;
+ const id=location.pathname.split('/')[2];
+ try{
+  const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize-account',{method:'POST',body:JSON.stringify(formObject(form))});
+  form.reset();
+  await refreshCheckout();
+  const reward=Number(r.cashback)>0?' · Cashback acreditado: $'+Number(r.cashback).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN':'';
+  $('#checkoutResult').textContent='Pago aprobado desde tu cuenta Aurora. Referencia: '+r.reference+reward;
+ }catch(err){
+  $('#checkoutResult').textContent=err.message;
+ }finally{btn.disabled=false;}
 };
-
-receiptUI=configureReceipts(api,notify);
-contractUI=initAuroraContracts({api,notify});
-(async()=>{try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;}catch{}render();})();
-+Number(r.cashback).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN':'';$('#checkoutResult').textContent='Pago aprobado con tarjeta Aurora. Referencia: '+r.reference+reward;}
- catch(err){$('#checkoutResult').textContent=err.message;}finally{btn.disabled=false;}};
-$('#checkoutAccountForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;const id=location.pathname.split('/')[2];
- try{const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize-account',{method:'POST',body:JSON.stringify(formObject(form))});form.reset();await refreshCheckout();const reward=Number(r.cashback)>0?' · Cashback acreditado: 
-let setupToken='';
-async function verifySetupAvailable(){
- try{const r=await api('/setup/status');if(!r.enabled){$('#setupStartPanel').hidden=true;$('#setupVerifyPanel').hidden=true;showAlert('#setupMessage','El acceso maestro ya está activado o el código temporal ha vencido.');}}
- catch(e){showAlert('#setupMessage',e.message);}
-}
-$('#setupStartForm').onsubmit=async e=>{
- e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
- try{const data=formObject(form);setupToken=data.token;const r=await api('/setup/start',{method:'POST',body:JSON.stringify(data)});
-   $('#setupTotpSecret').textContent=r.totpSecret;$('#setupVerifyPanel').hidden=false;
-   $('#setupStartPanel').hidden=true;form.reset();notify('Añade esta clave al autenticador y confirma el código.');}
- catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
-};
-$('#setupVerifyForm').onsubmit=async e=>{
- e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
- try{await api('/setup/activate',{method:'POST',body:JSON.stringify({token:setupToken,code:form.elements.code.value})});
-   setupToken='';$('#setupTotpSecret').textContent='';form.reset();$('#setupVerifyPanel').hidden=true;
-   showAlert('#setupMessage','Administrador activado. Ya puedes acceder a tu sucursal con correo, contraseña y código TOTP.');
-   setTimeout(()=>route('/access/admin'),1800);}
- catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
-};
-
-receiptUI=configureReceipts(api,notify);
-contractUI=initAuroraContracts({api,notify});
-(async()=>{try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;}catch{}render();})();
-+Number(r.cashback).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN':'';$('#checkoutResult').textContent='Pago aprobado desde tu cuenta Aurora. Referencia: '+r.reference+reward;}
- catch(err){$('#checkoutResult').textContent=err.message;}finally{btn.disabled=false;}};
 
 let setupToken='';
 async function verifySetupAvailable(){
