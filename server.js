@@ -2,6 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import pg from 'pg';
 import crypto from 'node:crypto';
+import QRCode from 'qrcode';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {sha256,hashPassword,checkPassword,newToken,newTotpSecret,verifyTotp,parseCents,centsToMoney} from './crypto.js';
@@ -109,11 +110,14 @@ app.get('/api/accounts',auth,guardPassword,async(req,res)=>{try{
  `SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.branch_route_demo,a.kind,a.status,a.currency,c.legal_name,COALESCE((d.document_json->'accountCredential'->>'requested')::boolean,false) account_credential_requested,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN LATERAL (SELECT document_json FROM account_contracts WHERE account_id=a.id ORDER BY issued_at DESC LIMIT 1) d ON true LEFT JOIN postings p ON p.account_id=a.id GROUP BY a.id,c.legal_name,d.document_json ORDER BY a.created_at DESC LIMIT 100`;
  const r=await pool.query(query,customer?[customer]:[]);res.json(r.rows.map(x=>({...x,balance:m(x.balance)})));
  }catch(e){err(res,e);}});
-function accountCredentialView(row){
- const credential=row.document_json?.accountCredential;
- if(!credential?.requested)fail('El titular no solicitó un tarjetón informativo para esta cuenta',409);
- return {reference:credential.reference||'AUR-A-'+row.id,holder:row.legal_name,kind:row.kind,status:row.status,currency:row.currency,accountMasked:'•••• '+String(row.account_no||'').slice(-4),openedAt:row.created_at,warning:'Documento informativo. No acredita identidad ni autoriza operaciones.'};
-}
+function accountCredentialView(row){if(!row.credential_reference)fail('La cuenta existe, pero aún no tiene tarjetón emitido. Usa “Generar tarjetón para cuenta existente”.',409);return {reference:row.credential_reference,holder:row.legal_name,kind:row.kind,status:row.status,currency:row.currency,accountMasked:'•••• '+String(row.account_no||'').slice(-4),openedAt:row.created_at,warning:'Documento informativo. No acredita identidad ni autoriza operaciones.'};}
+app.post('/api/staff/account-card/issue',auth,role('staff'),guardPassword,async(req,res)=>{try{
+ const accountNo=String(req.body?.accountNo||'').trim(),code=String(req.body?.code||'');
+ if(accountNo.length<8||accountNo.length>32||!/^\d{6}$/.test(code))fail('Cuenta o código de autenticador inválidos',422);
+ if(!verifyTotp(req.user.totp_secret,code))fail('Código de autenticador de sucursal incorrecto',403);
+ const result=await tx(async c=>{const found=await c.query("SELECT id FROM accounts WHERE (account_no=$1 OR branch_account_no=$1) AND status<>'closed' FOR UPDATE",[accountNo]);if(!found.rows[0])fail('No se encontró una cuenta vigente con ese número',404);const accountId=found.rows[0].id,reference='AUR-A-'+accountId;const issued=await c.query(`INSERT INTO public.account_credentials(account_id,reference,issued_by) VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET issued_by=EXCLUDED.issued_by,issued_at=now() RETURNING reference,issued_at`,[accountId,reference,req.user.id]);await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'issue_account_credential',$2)",[req.user.id,accountId]);return {accountId,reference:issued.rows[0].reference,issuedAt:issued.rows[0].issued_at};});
+ res.setHeader('Cache-Control','no-store');res.status(201).json(result);
+ }catch(e){err(res,e);}});
 app.post('/api/staff/account-card/lookup',auth,role('staff'),guardPassword,async(req,res)=>{try{
  const reference=String(req.body?.reference||'').trim();
  if(!reference||reference.length>100)fail('Captura una referencia válida',422);
@@ -122,7 +126,7 @@ app.post('/api/staff/account-card/lookup',auth,role('staff'),guardPassword,async
  if(barcode){where='a.id=$1';args=[barcode[1]];}
  else if(/^[0-9]{8,24}$/.test(reference)){where='(a.account_no=$1 OR a.branch_account_no=$1)';args=[reference];}
  else fail('Escanea el código AUR-A o captura el número de cuenta',422);
- const r=await pool.query('SELECT a.id,a.account_no,a.kind,a.status,a.currency,a.created_at,c.legal_name,d.document_json FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN account_contracts d ON d.account_id=a.id WHERE '+where+' ORDER BY d.issued_at DESC LIMIT 1',args);
+ const r=await pool.query('SELECT a.id,a.account_no,a.kind,a.status,a.currency,a.created_at,c.legal_name,ac.reference AS credential_reference FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN public.account_credentials ac ON ac.account_id=a.id WHERE '+where+' LIMIT 1',args);
  if(!r.rows[0])fail('No se encontró la cuenta',404);
  res.setHeader('Cache-Control','no-store');res.json(accountCredentialView(r.rows[0]));
  }catch(e){err(res,e);}});
@@ -131,7 +135,7 @@ app.get('/api/account-card/:id',auth,guardPassword,async(req,res)=>{try{
  if(!['client','staff'].includes(req.user.role))fail('Acceso no autorizado',403);
  const args=req.user.role==='client'?[req.params.id,req.user.customer_id]:[req.params.id];
  const ownership=req.user.role==='client'?' AND a.customer_id=$2':'';
- const r=await pool.query('SELECT a.id,a.account_no,a.kind,a.status,a.currency,a.created_at,c.legal_name,d.document_json FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN account_contracts d ON d.account_id=a.id WHERE a.id=$1'+ownership+' ORDER BY d.issued_at DESC LIMIT 1',args);
+ const r=await pool.query('SELECT a.id,a.account_no,a.kind,a.status,a.currency,a.created_at,c.legal_name,ac.reference AS credential_reference FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN public.account_credentials ac ON ac.account_id=a.id WHERE a.id=$1'+ownership+' LIMIT 1',args);
  if(!r.rows[0])fail('Cuenta no encontrada',404);
  res.setHeader('Cache-Control','no-store');res.json(accountCredentialView(r.rows[0]));
  }catch(e){err(res,e);}});
@@ -158,7 +162,7 @@ app.post('/api/staff/customers',auth,role('staff'),guardPassword,async(req,res)=
    await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'create_customer',$2)",[req.user.id,customer]);
    return {customerId:customer,account:a.rows[0].account_no,card:debitCard,accountCredential:accountCredentialRequested?{requested:true,reference:'AUR-A-'+a.rows[0].id,accountId:a.rows[0].id}:{requested:false},contract:{id:contract.id,folio:contract.folio,issuedAt:contract.issued_at}};
  });
- res.status(201).json({...result,email:e,temporaryPassword:temp,totpSecret:toBase32(secret),totpUri:`otpauth://totp/BancoAurora:${encodeURIComponent(e)}?secret=${base32(Buffer.from(secret,'hex'))}&issuer=BancoAurora&digits=6&period=30`});
+ const totpUri=`otpauth://totp/BancoAurora:${encodeURIComponent(e)}?secret=${base32(Buffer.from(secret,'hex'))}&issuer=BancoAurora&digits=6&period=30`;const totpQrDataUrl=await QRCode.toDataURL(totpUri,{errorCorrectionLevel:'M',margin:1,width:240});res.setHeader('Cache-Control','no-store');res.status(201).json({...result,email:e,temporaryPassword:temp,totpSecret:toBase32(secret),totpUri,totpQrDataUrl});
  }catch(e){err(res,e);}});
 function base32(buf){const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,val=0,out='';for(const b of buf){val=(val<<8)|b;bits+=8;while(bits>=5){out+=alphabet[(val>>>(bits-5))&31];bits-=5;}}if(bits)out+=alphabet[(val<<(5-bits))&31];return out;}
 async function move(c,{actor,kind,amount,from,to,description,destination,key}){
@@ -323,7 +327,7 @@ app.post('/api/recover-access',throttle,async(req,res)=>{try{
   return {email:user.rows[0].email,folio:row.folio};
  });
  const totpUri='otpauth://totp/BancoAurora:'+encodeURIComponent(result.email)+'?secret='+base32(Buffer.from(secret,'hex'))+'&issuer=BancoAurora&digits=6&period=30';
- res.setHeader('Cache-Control','no-store');res.json({ok:true,folio:result.folio,totpSecret:toBase32(secret),totpUri,message:'Acceso restablecido. Configura este autenticador y después activa una nueva Clave Polar.'});
+ const totpQrDataUrl=await QRCode.toDataURL(totpUri,{errorCorrectionLevel:'M',margin:1,width:240});res.setHeader('Cache-Control','no-store');res.json({ok:true,folio:result.folio,totpSecret:toBase32(secret),totpUri,totpQrDataUrl,message:'Acceso restablecido. Configura este autenticador y después activa una nueva Clave Polar.'});
  }catch(e){err(res,e);}});
 registerPolar({app,pool,auth,guardPassword,throttle});
 registerContracts({app,pool,auth,guardPassword,role,tx,throttle,verifyPolarCode});
