@@ -270,6 +270,14 @@ app.get('/api/staff/access-recovery',auth,role('staff'),guardPassword,async(req,
   ORDER BY r.created_at DESC LIMIT 100`);
  res.setHeader('Cache-Control','no-store');res.json(r.rows.map(x=>({...x,account_masked:'•••• '+String(x.account_no).slice(-4)})));
  }catch(e){err(res,e);}});
+app.get('/api/staff/access-recovery/:id',auth,role('staff'),guardPassword,async(req,res)=>{try{
+ const r=await pool.query(`SELECT r.id,r.folio,r.reason,r.status,r.created_at,r.evidence_uploaded_at,r.evidence_sha256,r.evidence_size,r.approved_at,r.completed_at,
+  c.legal_name,c.contact_email,a.account_no,a.kind
+  FROM access_recovery_requests r JOIN customers c ON c.id=r.customer_id JOIN accounts a ON a.id=r.account_id
+  WHERE r.id=$1`,[req.params.id]);
+ if(!r.rows[0])fail('Trámite de recuperación no encontrado',404);
+ const x=r.rows[0];res.setHeader('Cache-Control','no-store');res.json({...x,account_masked:'•••• '+String(x.account_no).slice(-4)});
+ }catch(e){err(res,e);}});
 app.get('/api/staff/access-recovery/:id/evidence',auth,role('staff'),guardPassword,async(req,res)=>{try{
  const r=await pool.query('SELECT folio,evidence_bytes,evidence_mime,evidence_filename FROM access_recovery_requests WHERE id=$1',[req.params.id]);
  const row=r.rows[0];if(!row?.evidence_bytes)fail('No existe evidencia digital para este trámite',404);
