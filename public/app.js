@@ -2,7 +2,7 @@ import {code128Svg} from './code128.js';
 import {configureReceipts} from './receipts.js';
 import {initAuroraContracts} from './contracts.js';
 const $=s=>document.querySelector(s);const $$=s=>Array.from(document.querySelectorAll(s));
-let currentRole=null;let customerAccounts=[];let mustChange=false;
+let currentRole=null;let customerAccounts=[];let mustChange=false;let checkoutMethod='card';
 let receiptUI=null;
 let contractUI=null;
 function setAuroraTheme(theme){
@@ -16,6 +16,8 @@ function setAuroraTheme(theme){
 $('#themeToggle').onclick=()=>setAuroraTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 setAuroraTheme(document.documentElement.dataset.theme);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function operationLabel(type){return ({deposit:'Depósito',internal:'Transferencia interna',external:'Transferencia externa',card_payment:'Cargo vía tarjeta Aurora',cashback:'Cashback Aurora',yield:'Rendimiento Aurora'})[type]||type;}
+function setCheckoutMethod(method){checkoutMethod=method==='account'?'account':'card';document.querySelectorAll('[data-checkout-method]').forEach(b=>{const active=b.dataset.checkoutMethod===checkoutMethod;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});const pending=!document.querySelector('#checkoutPayMethods')?.hidden;$('#checkoutForm').hidden=!pending||checkoutMethod!=='card';$('#checkoutAccountForm').hidden=!pending||checkoutMethod!=='account';}
 async function api(url,options={}){const r=await fetch('/api'+url,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...options});let d;try{d=await r.json()}catch{d={error:'Respuesta inesperada'}}if(!r.ok)throw Error(d.error||'Ocurrió un error');return d;}
 function notify(s){const x=$('#toast');x.textContent=s;x.classList.add('show');setTimeout(()=>x.classList.remove('show'),5000);}
 function showAlert(selector,message){const x=$(selector);x.hidden=false;x.textContent=message;}
@@ -122,7 +124,7 @@ $('#recoveryResetForm').onsubmit=async e=>{
 };
 $('#loginForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;$('#loginAlert').hidden=true;try{const u=await api('/login',{method:'POST',body:JSON.stringify({...formObject(form),portal:location.pathname==='/access/admin'?'staff':'client'})});currentRole=u.role;mustChange=u.must_change_password;const next=new URLSearchParams(location.search).get('returnTo');route(u.role==='client'&&/^\/checkout\/[0-9a-f-]{36}$/i.test(next||'')?next:u.role==='staff'?'/access/admin':'/app');form.reset();}catch(ex){showAlert('#loginAlert',ex.message);}finally{btn.disabled=false;}};
 $$('.logout').forEach(el=>el.onclick=async()=>{try{await api('/logout',{method:'POST',body:'{}'});}catch{}currentRole=null;route('/');});
-async function refreshCustomer(){try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;$('#customerEmail').textContent=me.email;$('#forcePassword').hidden=!mustChange;$('#transferPanel').hidden=mustChange;$('#historyPanel').hidden=mustChange;$('#accountsPanel').hidden=mustChange;$('#cardsPanel').hidden=mustChange;$('#polarPanel').hidden=mustChange;$('#creditPanel').hidden=mustChange;$('#contractsPanel').hidden=mustChange;if(mustChange)return;const [accounts,ops]=await Promise.all([api('/accounts'),api('/operations')]);refreshCards();refreshPolarStatus();refreshClientCreditApplications();contractUI?.loadClient().catch(e=>notify(e.message));customerAccounts=accounts;$('#customerAccounts').innerHTML=accounts.map(a=>`<article class="account-tile"><div><small>${escape(a.legal_name)} · ${escape(a.kind)}</small><div class="account-identifier">Cuenta de ventanilla · ${escape(a.branch_account_no)}</div><div class="account-identifier">Cuenta interna · ${escape(a.account_no)}</div><div class="account-identifier">Interbancario Aurora · ${escape(a.interbank_demo_id)}</div><div class="account-identifier">Código de sucursal · ${escape(a.branch_route_demo)}</div><div class="account-identifier">Código internacional de Aurora (compartido) · ${escape(a.bic_demo)}</div>${a.account_credential_requested?'<button type="button" class="subtle" data-account-card="'+escape(a.id)+'">▥ Ver tarjetón informativo</button>':'<small class="account-identifier">Tarjetón no solicitado</small>'}</div><div><small>Saldo disponible · MXN</small><br><strong>${Number(a.balance).toLocaleString('es-MX',{minimumFractionDigits:2})}</strong></div></article>`).join('')||'<p>No se encontraron cuentas</p>';$('#customerAccounts').querySelectorAll('[data-account-card]').forEach(button=>button.onclick=()=>openAccountCard(button.dataset.accountCard,'customerAccountCard'));$('#transferSource').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.account_no)}">${escape(a.account_no)}</option>`).join('');$('#customerHistory').innerHTML=ops.map(o=>`<div class="history-item"><div><strong>${escape(o.description)}</strong><small>${new Date(o.created_at).toLocaleString('es-MX')} · ${escape(o.operation_type)}</small></div><div class="history-actions"><b>${escape(o.amount)}</b>${o.receipt_reference?`<button type="button" class="receipt-history-button" data-receipt="${escape(o.receipt_reference)}">Abrir comprobante</button>`:''}</div></div>`).join('')||'<p>Aún no hay movimientos</p>';$('#customerHistory').querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>receiptUI.open(b.dataset.receipt).catch(e=>notify(e.message)));}catch(ex){notify(ex.message);}}
+async function refreshCustomer(){try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;$('#customerEmail').textContent=me.email;$('#forcePassword').hidden=!mustChange;$('#transferPanel').hidden=mustChange;$('#historyPanel').hidden=mustChange;$('#accountsPanel').hidden=mustChange;$('#cardsPanel').hidden=mustChange;$('#polarPanel').hidden=mustChange;$('#creditPanel').hidden=mustChange;$('#contractsPanel').hidden=mustChange;if(mustChange)return;const [accounts,ops]=await Promise.all([api('/accounts'),api('/operations')]);refreshCards();refreshPolarStatus();refreshClientCreditApplications();contractUI?.loadClient().catch(e=>notify(e.message));customerAccounts=accounts;$('#customerAccounts').innerHTML=accounts.map(a=>`<article class="account-tile"><div><small>${escape(a.legal_name)} · ${escape(a.kind)}</small><div class="account-identifier">Cuenta de ventanilla · ${escape(a.branch_account_no)}</div><div class="account-identifier">Cuenta interna · ${escape(a.account_no)}</div><div class="account-identifier">Interbancario Aurora · ${escape(a.interbank_demo_id)}</div><div class="account-identifier">Código de sucursal · ${escape(a.branch_route_demo)}</div><div class="account-identifier">Código internacional de Aurora (compartido) · ${escape(a.bic_demo)}</div>${a.account_credential_requested?'<button type="button" class="subtle" data-account-card="'+escape(a.id)+'">▥ Ver tarjetón informativo</button>':'<small class="account-identifier">Tarjetón no solicitado</small>'}</div><div><small>Saldo disponible · MXN</small><br><strong>${Number(a.balance).toLocaleString('es-MX',{minimumFractionDigits:2})}</strong></div></article>`).join('')||'<p>No se encontraron cuentas</p>';$('#customerAccounts').querySelectorAll('[data-account-card]').forEach(button=>button.onclick=()=>openAccountCard(button.dataset.accountCard,'customerAccountCard'));$('#transferSource').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.account_no)}">${escape(a.account_no)}</option>`).join('');$('#customerHistory').innerHTML=ops.map(o=>`<div class="history-item ${o.operation_type==='card_payment'?'history-card-payment':o.operation_type==='cashback'?'history-cashback':''}"><div><strong>${escape(o.description)}</strong><small>${new Date(o.created_at).toLocaleString('es-MX')} · ${escape(operationLabel(o.operation_type))}</small></div><div class="history-actions"><b>${escape(o.amount)}</b>${o.receipt_reference?`<button type="button" class="receipt-history-button" data-receipt="${escape(o.receipt_reference)}">Abrir comprobante</button>`:''}</div></div>`).join('')||'<p>Aún no hay movimientos</p>';$('#customerHistory').querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>receiptUI.open(b.dataset.receipt).catch(e=>notify(e.message)));}catch(ex){notify(ex.message);}}
 $('#reloadCustomer').onclick=refreshCustomer;
 async function refreshCards(){
  try{
@@ -284,30 +286,97 @@ $('#depositForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarg
 
 
 async function refreshCheckout(){
- const id=location.pathname.split('/')[2];
- $('#checkoutResult').textContent='';
- try{
-  const p=await api('/checkout/'+encodeURIComponent(id));
-  $('#checkoutMerchant').textContent=p.merchant;
-  $('#checkoutAmount').textContent='$'+Number(p.amount).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN';
-  $('#checkoutState').textContent=p.state==='authorized'?'Cobro confirmado':p.state==='expired'?'Solicitud vencida':'Solicitud de pago pendiente';
-  $('#checkoutLoginNotice').hidden=currentRole==='client'||p.state!=='created';
-  $('#checkoutForm').hidden=currentRole!=='client'||p.state!=='created';
- }catch(e){$('#checkoutResult').textContent=e.message;$('#checkoutForm').hidden=true;}
+ const id=location.pathname.split('/')[2];$('#checkoutResult').textContent='';
+ try{const p=await api('/checkout/'+encodeURIComponent(id));$('#checkoutMerchant').textContent=p.merchant;
+  $('#checkoutAmount').textContent='
+let setupToken='';
+async function verifySetupAvailable(){
+ try{const r=await api('/setup/status');if(!r.enabled){$('#setupStartPanel').hidden=true;$('#setupVerifyPanel').hidden=true;showAlert('#setupMessage','El acceso maestro ya está activado o el código temporal ha vencido.');}}
+ catch(e){showAlert('#setupMessage',e.message);}
 }
-$('#checkoutLogin').onclick=()=>route('/login?returnTo='+encodeURIComponent(location.pathname));
-$('#checkoutForm').onsubmit=async e=>{
- e.preventDefault();
- const form=e.currentTarget,btn=form.querySelector('button');
- btn.disabled=true;
- const id=location.pathname.split('/')[2];
- try{
-  const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize',{method:'POST',body:JSON.stringify(formObject(form))});
-  form.reset();
-  await refreshCheckout();
-  $('#checkoutResult').textContent='Pago aprobado. Referencia: '+r.reference;
- }catch(err){$('#checkoutResult').textContent=err.message;}finally{btn.disabled=false;}
+$('#setupStartForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
+ try{const data=formObject(form);setupToken=data.token;const r=await api('/setup/start',{method:'POST',body:JSON.stringify(data)});
+   $('#setupTotpSecret').textContent=r.totpSecret;$('#setupVerifyPanel').hidden=false;
+   $('#setupStartPanel').hidden=true;form.reset();notify('Añade esta clave al autenticador y confirma el código.');}
+ catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
 };
+$('#setupVerifyForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
+ try{await api('/setup/activate',{method:'POST',body:JSON.stringify({token:setupToken,code:form.elements.code.value})});
+   setupToken='';$('#setupTotpSecret').textContent='';form.reset();$('#setupVerifyPanel').hidden=true;
+   showAlert('#setupMessage','Administrador activado. Ya puedes acceder a tu sucursal con correo, contraseña y código TOTP.');
+   setTimeout(()=>route('/access/admin'),1800);}
+ catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
+};
+
+receiptUI=configureReceipts(api,notify);
+contractUI=initAuroraContracts({api,notify});
+(async()=>{try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;}catch{}render();})();
++Number(p.amount).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN';
+  $('#checkoutState').textContent=p.state==='authorized'?'Pago confirmado':p.state==='expired'?'Enlace vencido':'Enlace de pago pendiente';
+  $('#checkoutPayMethods').hidden=p.state!=='created';setCheckoutMethod(checkoutMethod);
+  if(p.state!=='created'){$('#checkoutForm').hidden=true;$('#checkoutAccountForm').hidden=true;}
+ }catch(e){$('#checkoutResult').textContent=e.message;$('#checkoutPayMethods').hidden=true;$('#checkoutForm').hidden=true;$('#checkoutAccountForm').hidden=true;}
+}
+document.querySelectorAll('[data-checkout-method]').forEach(b=>b.addEventListener('click',()=>setCheckoutMethod(b.dataset.checkoutMethod)));
+$('#checkoutForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;const id=location.pathname.split('/')[2];
+ try{const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize-card',{method:'POST',body:JSON.stringify(formObject(form))});form.reset();await refreshCheckout();const reward=Number(r.cashback)>0?' · Cashback acreditado: 
+let setupToken='';
+async function verifySetupAvailable(){
+ try{const r=await api('/setup/status');if(!r.enabled){$('#setupStartPanel').hidden=true;$('#setupVerifyPanel').hidden=true;showAlert('#setupMessage','El acceso maestro ya está activado o el código temporal ha vencido.');}}
+ catch(e){showAlert('#setupMessage',e.message);}
+}
+$('#setupStartForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
+ try{const data=formObject(form);setupToken=data.token;const r=await api('/setup/start',{method:'POST',body:JSON.stringify(data)});
+   $('#setupTotpSecret').textContent=r.totpSecret;$('#setupVerifyPanel').hidden=false;
+   $('#setupStartPanel').hidden=true;form.reset();notify('Añade esta clave al autenticador y confirma el código.');}
+ catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
+};
+$('#setupVerifyForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
+ try{await api('/setup/activate',{method:'POST',body:JSON.stringify({token:setupToken,code:form.elements.code.value})});
+   setupToken='';$('#setupTotpSecret').textContent='';form.reset();$('#setupVerifyPanel').hidden=true;
+   showAlert('#setupMessage','Administrador activado. Ya puedes acceder a tu sucursal con correo, contraseña y código TOTP.');
+   setTimeout(()=>route('/access/admin'),1800);}
+ catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
+};
+
+receiptUI=configureReceipts(api,notify);
+contractUI=initAuroraContracts({api,notify});
+(async()=>{try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;}catch{}render();})();
++Number(r.cashback).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN':'';$('#checkoutResult').textContent='Pago aprobado con tarjeta Aurora. Referencia: '+r.reference+reward;}
+ catch(err){$('#checkoutResult').textContent=err.message;}finally{btn.disabled=false;}};
+$('#checkoutAccountForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;const id=location.pathname.split('/')[2];
+ try{const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize-account',{method:'POST',body:JSON.stringify(formObject(form))});form.reset();await refreshCheckout();const reward=Number(r.cashback)>0?' · Cashback acreditado: 
+let setupToken='';
+async function verifySetupAvailable(){
+ try{const r=await api('/setup/status');if(!r.enabled){$('#setupStartPanel').hidden=true;$('#setupVerifyPanel').hidden=true;showAlert('#setupMessage','El acceso maestro ya está activado o el código temporal ha vencido.');}}
+ catch(e){showAlert('#setupMessage',e.message);}
+}
+$('#setupStartForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
+ try{const data=formObject(form);setupToken=data.token;const r=await api('/setup/start',{method:'POST',body:JSON.stringify(data)});
+   $('#setupTotpSecret').textContent=r.totpSecret;$('#setupVerifyPanel').hidden=false;
+   $('#setupStartPanel').hidden=true;form.reset();notify('Añade esta clave al autenticador y confirma el código.');}
+ catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
+};
+$('#setupVerifyForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;$('#setupMessage').hidden=true;
+ try{await api('/setup/activate',{method:'POST',body:JSON.stringify({token:setupToken,code:form.elements.code.value})});
+   setupToken='';$('#setupTotpSecret').textContent='';form.reset();$('#setupVerifyPanel').hidden=true;
+   showAlert('#setupMessage','Administrador activado. Ya puedes acceder a tu sucursal con correo, contraseña y código TOTP.');
+   setTimeout(()=>route('/access/admin'),1800);}
+ catch(e){showAlert('#setupMessage',e.message);}finally{button.disabled=false;}
+};
+
+receiptUI=configureReceipts(api,notify);
+contractUI=initAuroraContracts({api,notify});
+(async()=>{try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;}catch{}render();})();
++Number(r.cashback).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN':'';$('#checkoutResult').textContent='Pago aprobado desde tu cuenta Aurora. Referencia: '+r.reference+reward;}
+ catch(err){$('#checkoutResult').textContent=err.message;}finally{btn.disabled=false;}};
+
 let setupToken='';
 async function verifySetupAvailable(){
  try{const r=await api('/setup/status');if(!r.enabled){$('#setupStartPanel').hidden=true;$('#setupVerifyPanel').hidden=true;showAlert('#setupMessage','El acceso maestro ya está activado o el código temporal ha vencido.');}}

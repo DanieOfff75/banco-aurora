@@ -108,18 +108,23 @@
 <button class="primary" type="submit">Activar mi cuenta →</button></form></section></div>
 <p id="setupMessage" class="alert" role="alert" hidden></p></section>
 <section id="checkoutView" class="view portal" hidden><div class="checkout-shell">
-<div class="eyebrow dark">BANCO AURORA · PASARELA INSTITUCIONAL</div><h2>Autoriza tu pago</h2>
-<p>Operación exclusiva entre cuentas del entorno financiero Aurora.</p>
+<div class="checkout-brand"><span class="checkout-brand-mark">✦</span><div><strong>BANCO AURORA</strong><small>PASARELA DE PAGO SEGURA</small></div></div>
+<h2>Completa tu pago</h2><p>Este enlace permite pagar exclusivamente con productos y cuentas del entorno Banco Aurora.</p>
 <div class="checkout-order"><strong id="checkoutMerchant">Institución</strong><div id="checkoutAmount">$0.00 MXN</div><small id="checkoutState">Consultando orden de pago…</small></div>
-<div id="checkoutLoginNotice" hidden><p>Para continuar, inicia sesión con la cuenta titular de tu tarjeta virtual Aurora.</p><button class="primary" id="checkoutLogin">Iniciar sesión</button></div>
-<form id="checkoutForm" hidden><label>Número de tarjeta Aurora<input name="cardNumber" inputmode="numeric" maxlength="16" pattern="9999[0-9]{12}" autocomplete="off" required placeholder="9999 0000 0000 0000"></label>
-<div class="two-col"><label>Mes de vencimiento<input name="expiryMonth" type="number" min="1" max="12" required></label>
-<label>Año de vencimiento<input name="expiryYear" type="number" min="2026" max="2100" required></label></div>
-<div class="two-col"><label>Código de seguridad<input name="cvc" type="password" inputmode="numeric" maxlength="3" pattern="[0-9]{3}" autocomplete="off" required></label>
-<label>❄️ Clave Polar<input name="code" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="off" required placeholder="••••"></label></div>
-<button class="primary full" type="submit">Autorizar pago en Aurora</button></form>
-<div id="checkoutResult" class="checkout-result" role="status"></div>
-</div></section><section id="contractOverlay" class="contract-overlay" hidden role="dialog" aria-modal="true" aria-label="Contrato Banco Aurora">
+<div id="checkoutPayMethods" class="checkout-pay-methods" hidden><button type="button" class="checkout-method active" data-checkout-method="card" aria-pressed="true"><span>💳</span><b>Tarjeta Aurora</b><small>Datos de tu tarjeta</small></button><button type="button" class="checkout-method" data-checkout-method="account" aria-pressed="false"><span>🏦</span><b>Cuenta Aurora</b><small>Acceso y autenticador</small></button></div>
+<form id="checkoutForm" class="checkout-payment-form" hidden><div class="checkout-form-heading"><span class="checkout-step">01</span><div><strong>Datos de la tarjeta</strong><small>Solo tarjetas virtuales Aurora activas</small></div></div>
+<label>Nombre del titular<input name="cardholder" autocomplete="cc-name" maxlength="160" required placeholder="Como aparece en tu tarjeta"></label>
+<label>Número de tarjeta Aurora<input name="cardNumber" inputmode="numeric" maxlength="16" pattern="9999[0-9]{12}" autocomplete="cc-number" required placeholder="9999000000000000"></label>
+<div class="two-col"><label>Mes de vencimiento<input name="expiryMonth" type="number" min="1" max="12" autocomplete="cc-exp-month" required placeholder="MM"></label><label>Año de vencimiento<input name="expiryYear" type="number" min="2026" max="2100" autocomplete="cc-exp-year" required placeholder="AAAA"></label></div>
+<label>Código de seguridad (CVV)<input name="cvc" type="password" inputmode="numeric" maxlength="3" pattern="[0-9]{3}" autocomplete="cc-csc" required placeholder="•••"></label>
+<div class="checkout-security-note"><span>🔒</span><p>El CVV y el número completo se utilizan únicamente para validar tu tarjeta. No se guardan en el comprobante ni en el historial.</p></div><button class="primary full checkout-submit" type="submit">Pagar con tarjeta Aurora →</button></form>
+<form id="checkoutAccountForm" class="checkout-payment-form" hidden><div class="checkout-form-heading"><span class="checkout-step">02</span><div><strong>Accede a tu banca Aurora</strong><small>Se requiere el autenticador de tu aplicación</small></div></div>
+<label>Correo registrado<input name="email" type="email" autocomplete="username" required placeholder="tu-correo@ejemplo.mx"></label>
+<label>Contraseña<input name="password" type="password" autocomplete="current-password" required placeholder="Tu contraseña de Aurora"></label>
+<label>Número de cuenta (si tienes varias)<input name="accountNo" inputmode="numeric" autocomplete="off" placeholder="Opcional si solo tienes una cuenta"></label>
+<label>Código de la aplicación autenticadora<input name="code" type="password" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" autocomplete="one-time-code" required placeholder="000000"></label>
+<div class="checkout-security-note"><span>🛡️</span><p>La autorización utiliza tu contraseña y un código TOTP vigente. No se abre una sesión bancaria en este dispositivo.</p></div><button class="primary full checkout-submit" type="submit">Autorizar desde mi cuenta →</button></form>
+<div id="checkoutResult" class="checkout-result" role="status" aria-live="polite"></div><div class="checkout-footer"><span>✦ Banco Aurora</span><span>Entorno cerrado · Operaciones simuladas</span></div></div></section><section id="contractOverlay" class="contract-overlay" hidden role="dialog" aria-modal="true" aria-label="Contrato Banco Aurora">
 <div class="contract-shell"><div class="contract-actions">
 <span class="contract-actions-title">✦ Contrato Banco Aurora</span>
 <button class="subtle" id="contractPrint" type="button">Imprimir / Guardar PDF</button>

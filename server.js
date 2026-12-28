@@ -168,7 +168,7 @@ async function move(c,{actor,kind,amount,from,to,description,destination,key}){
   const bal=await c.query('SELECT COALESCE(sum(amount_cents),0)::text AS total FROM postings WHERE account_id=$1',[from]);if(BigInt(bal.rows[0].total)<amount)fail('Saldo insuficiente');}
  if(to){const t=await c.query('SELECT status FROM accounts WHERE id=$1',[to]);if(!t.rows[0]||t.rows[0].status!=='active')fail('Cuenta destino no disponible');}
  const op=await c.query('INSERT INTO operations(actor_id,operation_type,idempotency_key,amount_cents,description,destination_label) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,receipt_reference',[actor,kind,key,amount.toString(),description,destination||null]);const id=op.rows[0].id;
- const postings=kind==='deposit'?[[to,null,amount],[null,'cash_sim',-amount]]:kind==='internal'?[[from,null,-amount],[to,null,amount]]:[[from,null,-amount],[null,'external_sim',amount]];
+ const postings=kind==='deposit'?[[to,null,amount],[null,'cash_sim',-amount]]:['internal','card_payment'].includes(kind)?[[from,null,-amount],[to,null,amount]]:[[from,null,-amount],[null,'external_sim',amount]];
  for(const [account,bucket,n] of postings)await c.query('INSERT INTO postings(operation_id,account_id,clearing_bucket,amount_cents) VALUES($1,$2,$3,$4)',[id,account,bucket,n.toString()]);
  await c.query('INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,$2,$3)',[actor,kind,id]);return {operationId:id,reference:op.rows[0].receipt_reference,repeat:false};
 }
@@ -327,7 +327,7 @@ app.post('/api/recover-access',throttle,async(req,res)=>{try{
  }catch(e){err(res,e);}});
 registerPolar({app,pool,auth,guardPassword,throttle});
 registerContracts({app,pool,auth,guardPassword,role,tx,throttle,verifyPolarCode});
-registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move,verifyPolarCode});
+registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move,verifyPolarCode,throttle});
 app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
 app.use(express.static(path.join(root,'public')));
 app.get(['/','/app','/access/admin','/setup','/login','/recover','/checkout/:id'],(req,res)=>res.sendFile(path.join(root,'public','index.html')));
