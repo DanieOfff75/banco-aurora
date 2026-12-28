@@ -265,14 +265,14 @@ app.post('/api/staff/access-recovery/:id/evidence',auth,role('staff'),guardPassw
  }catch(e){err(res,e);}});
 app.get('/api/staff/access-recovery',auth,role('staff'),guardPassword,async(req,res)=>{try{
  const r=await pool.query(`SELECT r.id,r.folio,r.reason,r.status,r.created_at,r.evidence_uploaded_at,r.approved_at,r.completed_at,
-  c.legal_name,c.contact_email,a.account_no
+  c.legal_name,c.contact_email,a.account_no,r.rejection_reason
   FROM access_recovery_requests r JOIN customers c ON c.id=r.customer_id JOIN accounts a ON a.id=r.account_id
   ORDER BY r.created_at DESC LIMIT 100`);
  res.setHeader('Cache-Control','no-store');res.json(r.rows.map(x=>({...x,account_masked:'•••• '+String(x.account_no).slice(-4)})));
  }catch(e){err(res,e);}});
 app.get('/api/staff/access-recovery/:id',auth,role('staff'),guardPassword,async(req,res)=>{try{
  const r=await pool.query(`SELECT r.id,r.folio,r.reason,r.status,r.created_at,r.evidence_uploaded_at,r.evidence_sha256,r.evidence_size,r.approved_at,r.completed_at,
-  c.legal_name,c.contact_email,a.account_no,a.kind
+  c.legal_name,c.contact_email,a.account_no,a.kind,r.rejection_reason
   FROM access_recovery_requests r JOIN customers c ON c.id=r.customer_id JOIN accounts a ON a.id=r.account_id
   WHERE r.id=$1`,[req.params.id]);
  if(!r.rows[0])fail('Trámite de recuperación no encontrado',404);
@@ -301,7 +301,7 @@ app.post('/api/staff/access-recovery/:id/approve',auth,role('staff'),guardPasswo
  }catch(e){err(res,e);}});
 app.post('/api/staff/access-recovery/:id/reject',auth,role('staff'),guardPassword,async(req,res)=>{try{
  const reason=String(req.body?.reason||'').trim();if(reason.length<8)fail('Indica el motivo de rechazo',422);
- const r=await pool.query("UPDATE access_recovery_requests SET status='rejected',updated_at=now() WHERE id=$1 AND status IN ('pending_evidence','pending_approval') RETURNING id,folio,status",[req.params.id]);
+ const r=await pool.query("UPDATE access_recovery_requests SET status='rejected',rejection_reason=$1,rejected_by=$2,rejected_at=now(),updated_at=now() WHERE id=$3 AND status IN ('pending_evidence','pending_approval') RETURNING id,folio,status,rejection_reason",[reason,req.user.id,req.params.id]);
  if(!r.rows[0])fail('Trámite no disponible para rechazo',409);
  await pool.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'access_recovery_rejected',$2)",[req.user.id,req.params.id]);
  res.json(r.rows[0]);
