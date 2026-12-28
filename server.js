@@ -243,9 +243,9 @@ app.post('/api/staff/access-recovery',auth,role('staff'),guardPassword,async(req
  });
  res.status(201).json(result);
  }catch(e){err(res,e);}});
-app.post('/api/staff/access-recovery/:id/evidence',auth,role('staff'),guardPassword,express.raw({type:['image/jpeg','image/png','application/pdf'],limit:'2mb'}),async(req,res)=>{try{
+app.post('/api/staff/access-recovery/:id/evidence',auth,role('staff'),guardPassword,express.raw({type:['image/jpeg','image/png','application/pdf'],limit:'5mb'}),async(req,res)=>{try{
  const id=String(req.params.id||''),bytes=req.body;
- if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)||!Buffer.isBuffer(bytes)||!bytes.length||bytes.length>2097152)fail('Archivo inválido o superior a 2 MiB',422);
+ if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)||!Buffer.isBuffer(bytes)||!bytes.length||bytes.length>5242880)fail('Archivo inválido o superior a 5 MiB',422);
  const mime=String(req.headers['content-type']||'').split(';')[0].toLowerCase();
  const valid=(mime==='image/jpeg'&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff)||
   (mime==='image/png'&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))||
