@@ -1,3 +1,4 @@
+import {code128Svg} from './code128.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kind=k=>({checking:'Cuenta corriente',savings:'Cuenta de ahorro',business:'Cuenta empresarial'}[k]||k);
 const date=d=>new Date(d).toLocaleDateString('es-MX',{year:'numeric',month:'long',day:'numeric'});
@@ -5,6 +6,9 @@ const detail=(key,value)=>'<div class="aurora-contract-detail"><dt>'+esc(key)+'<
 let current=null,currentRole='';
 function documentHtml(d){
  const doc=d.document,h=doc.holder,a=doc.account;
+ const credential=doc.accountCredential||{requested:false};
+ const accountCardSection='<section class="contract-chapter"><h3>ANEXO C · Tarjetón informativo de cuenta</h3>'+
+  (credential.requested?'<article class="aurora-account-credential"><div class="aurora-account-credential-brand">✦ BANCO AURORA <span>IDENTIFICACIÓN DE CUENTA</span></div><h2>'+esc(h.name)+'</h2><p>'+esc(kind(a.kind))+' · Cuenta terminación '+esc(String(a.number||'').slice(-4))+'</p>'+code128Svg(credential.reference,{height:42,moduleWidth:1.35})+'<strong>'+esc(credential.reference)+'</strong><small>Documento informativo. No acredita identidad ni autoriza operaciones.</small></article>':'<p>El titular no solicitó el tarjetón informativo de cuenta.</p>')+'</section>';
  return '<article class="aurora-contract-paper">'+
  '<div class="contract-cover"><div class="contract-brand">✦ BANCO AURORA</div><p class="contract-top-label">Banca virtual · expediente de apertura</p>'+
  '<h1>CONTRATO DE<br>APERTURA DE CUENTA</h1><p class="contract-cover-sub">Convenio individual de uso del simulador</p>'+
@@ -18,7 +22,7 @@ function documentHtml(d){
  detail('Cuenta de ventanilla',a.branchNumber)+detail('Cuenta interna',a.number)+
  detail('Interbancario de prueba',a.interbank)+detail('Código de sucursal',a.route)+
  detail('Identificador institucional ficticio',a.bic)+detail('Moneda de referencia',a.currency)+
- detail('Tarjeta opcional',doc.card?.requested?'Solicitada · '+doc.card.product:'No solicitada')+
+ detail('Tarjeta de débito opcional',doc.card?.requested?'Solicitada · '+doc.card.product:'No solicitada')+detail('Tarjetón informativo',credential.requested?'Solicitado · '+credential.reference:'No solicitado')+
  detail('Fecha de expedición',date(d.issuedAt))+'</dl>'+
  '<div class="contract-important"><strong>Advertencia importante</strong><p>Banco Aurora es un simulador. No recibe depósitos reales, no emite instrumentos válidos en redes bancarias y no tiene supervisión de autoridades financieras. Este contrato no sirve como documento bancario oficial.</p></div>'+
  '<h2 class="contract-terms-title">Cláusulas generales</h2>'+
@@ -26,7 +30,7 @@ function documentHtml(d){
  section.clauses.map(x=>'<div class="contract-clause"><h4>'+esc(x.title)+'</h4><p>'+esc(x.text)+'</p></div>').join('')+'</section>').join('')+
  '<section class="contract-chapter"><h3>ANEXO A · Condiciones del producto</h3><dl class="aurora-contract-grid">'+
  doc.annex.map(x=>detail(x.name,x.value)).join('')+'</dl></section>'+
- '<section class="contract-chapter"><h3>ANEXO B · Expedición y constancia</h3>'+
+ accountCardSection+'<section class="contract-chapter"><h3>ANEXO B · Expedición y constancia</h3>'+
  '<p>El presente ejemplar se genera mediante un procedimiento automatizado de Banco Aurora. Su emisión no constituye firma del cliente. La aceptación se conserva por separado cuando el titular la confirma mediante su autenticador.</p>'+
  '<dl class="aurora-contract-grid">'+detail('Folio documental',d.folio)+detail('Versión',d.version)+
  detail('Huella SHA-256',d.sha256)+detail('Fecha de expedición',date(d.issuedAt))+
