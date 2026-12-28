@@ -1,3 +1,4 @@
+import {code128Svg} from './code128.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kind=k=>({checking:'Cuenta corriente',savings:'Cuenta de ahorro',business:'Cuenta empresarial'}[k]||k);
 const date=d=>new Date(d).toLocaleDateString('es-MX',{year:'numeric',month:'long',day:'numeric'});
@@ -5,6 +6,9 @@ const detail=(key,value)=>'<div class="aurora-contract-detail"><dt>'+esc(key)+'<
 let current=null,currentRole='';
 function documentHtml(d){
  const doc=d.document,h=doc.holder,a=doc.account;
+ const credential=doc.accountCredential||{requested:false};
+ const accountCardSection='<section class="contract-chapter"><h3>ANEXO C · Tarjetón informativo de cuenta</h3>'+
+  (credential.requested?'<article class="aurora-account-credential"><div class="aurora-account-credential-brand">✦ BANCO AURORA <span>IDENTIFICACIÓN DE CUENTA</span></div><h2>'+esc(h.name)+'</h2><p>'+esc(kind(a.kind))+' · Cuenta terminación '+esc(String(a.number||'').slice(-4))+'</p>'+code128Svg(credential.reference,{height:42,moduleWidth:1.35})+'<strong>'+esc(credential.reference)+'</strong><small>Documento informativo. No acredita identidad ni autoriza operaciones.</small></article>':'<p>El titular no solicitó el tarjetón informativo de cuenta.</p>')+'</section>';
  return '<article class="aurora-contract-paper">'+
  '<div class="contract-cover"><div class="contract-brand">✦ BANCO AURORA</div><p class="contract-top-label">Banca virtual · expediente de apertura</p>'+
  '<h1>CONTRATO DE<br>APERTURA DE CUENTA</h1><p class="contract-cover-sub">Convenio individual de uso del simulador</p>'+
@@ -18,7 +22,7 @@ function documentHtml(d){
  detail('Cuenta de ventanilla',a.branchNumber)+detail('Cuenta interna',a.number)+
  detail('Interbancario de prueba',a.interbank)+detail('Código de sucursal',a.route)+
  detail('Identificador institucional ficticio',a.bic)+detail('Moneda de referencia',a.currency)+
- detail('Tarjeta opcional',doc.card?.requested?'Solicitada · '+doc.card.product:'No solicitada')+
+ detail('Tarjeta de débito opcional',doc.card?.requested?'Solicitada · '+doc.card.product:'No solicitada')+detail('Tarjetón informativo',credential.requested?'Solicitado · '+credential.reference:'No solicitado')+
  detail('Fecha de expedición',date(d.issuedAt))+'</dl>'+
  '<div class="contract-important"><strong>Advertencia importante</strong><p>Banco Aurora es un simulador. No recibe depósitos reales, no emite instrumentos válidos en redes bancarias y no tiene supervisión de autoridades financieras. Este contrato no sirve como documento bancario oficial.</p></div>'+
  '<h2 class="contract-terms-title">Cláusulas generales</h2>'+
@@ -27,7 +31,7 @@ function documentHtml(d){
  '<section class="contract-chapter"><h3>ANEXO A · Condiciones del producto</h3><dl class="aurora-contract-grid">'+
  doc.annex.map(x=>detail(x.name,x.value)).join('')+'</dl></section>'+
  '<section class="contract-chapter"><h3>ANEXO B · Expedición y constancia</h3>'+
- '<p>El presente ejemplar se genera mediante un procedimiento automatizado de Banco Aurora. Su emisión no constituye firma del cliente. La aceptación se conserva por separado cuando el titular la confirma mediante su autenticador.</p>'+
+ '<p>El presente ejemplar se genera mediante un procedimiento automatizado de Banco Aurora. Su emisión no constituye firma del cliente. La aceptación se conserva por separado cuando el titular la confirma mediante Clave Polar o, mientras no esté activada, mediante el autenticador inicial.</p>'+
  '<dl class="aurora-contract-grid">'+detail('Folio documental',d.folio)+detail('Versión',d.version)+
  detail('Huella SHA-256',d.sha256)+detail('Fecha de expedición',date(d.issuedAt))+
  detail('Constancia de aceptación',d.acceptedAt?'Aceptado el '+date(d.acceptedAt):'Pendiente de aceptación')+
@@ -70,6 +74,15 @@ html,body{margin:0;background:white;color:#1b2e41;font-family:Georgia,"Times New
 .contract-signatures>div{border-top:1px solid #5f8792;padding-top:14px;flex:1;font:10px Arial,sans-serif;line-height:1.7;color:#617e89}
 .contract-signatures strong{color:#1c4651}
 .contract-end{margin:35px 0;text-align:center;color:#607786;font:10px Arial,sans-serif}
+.aurora-account-credential{max-width:440px;margin:18px auto;padding:20px;border:1px solid #d4af37;border-radius:12px;background:#102a43;color:#fff;break-inside:avoid;page-break-inside:avoid}
+.aurora-account-credential-brand{font:800 12px Arial,sans-serif;letter-spacing:.14em;color:#d4af37}
+.aurora-account-credential-brand span{display:block;margin-top:5px;color:#b8c7d9;font-size:8px;letter-spacing:.18em}
+.aurora-account-credential h2{margin:22px 0 5px;font:700 18px Arial,sans-serif;color:#fff}
+.aurora-account-credential p{margin:0;color:#d4af37;font:11px Arial,sans-serif}
+.aurora-account-credential svg{display:block;width:100%;height:auto;margin:15px 0 8px;padding:8px;background:#fff;border-radius:4px}
+.aurora-account-credential strong{display:block;text-align:center;color:#fff;font:700 11px monospace}
+.aurora-account-credential small{display:block;margin-top:12px;text-align:center;color:#b8c7d9;font:9px Arial,sans-serif}
+
 `;
 function printContract(){
  if(!current)return;
