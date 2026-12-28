@@ -16,7 +16,7 @@ create table if not exists public.access_recovery_requests (
   evidence_mime text check (evidence_mime is null or evidence_mime in ('image/jpeg','image/png','application/pdf')),
   evidence_filename text,
   evidence_sha256 text,
-  evidence_size integer check (evidence_size is null or evidence_size between 1 and 2097152),
+  evidence_size integer check (evidence_size is null or evidence_size between 1 and 5242880),
   evidence_uploaded_at timestamptz,
   reset_token_hash text unique,
   reset_token_expires_at timestamptz,
@@ -48,3 +48,7 @@ alter table public.access_recovery_requests add column if not exists rejected_at
 alter table public.access_recovery_requests enable row level security;
 revoke all on table public.access_recovery_requests from public, anon, authenticated;
 grant all on table public.access_recovery_requests to service_role;
+
+-- Permitir fotografías móviles legibles de hasta 5 MiB.
+alter table public.access_recovery_requests drop constraint if exists access_recovery_requests_evidence_size_check;
+alter table public.access_recovery_requests add constraint access_recovery_requests_evidence_size_check check (evidence_size is null or evidence_size between 1 and 5242880);
