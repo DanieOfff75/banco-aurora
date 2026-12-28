@@ -88,7 +88,7 @@ async function renderActiveRecovery(request){
 }
 async function uploadRecoveryEvidence(event){
  event.preventDefault();const file=currentEvidenceFile,folio=$('#recoveryEvidenceFolio').value.trim();
- if(!file||!['image/jpeg','image/png','application/pdf'].includes(file.type)||file.size>2097152){notify('Selecciona una foto JPEG/PNG o PDF de máximo 2 MiB.');return;}
+ if(!file||!['image/jpeg','image/png','application/pdf'].includes(file.type)||file.size>5242880){notify('Selecciona una foto JPEG/PNG o PDF de máximo 5 MiB.');return;}
  if(folio!==activeRecovery.folio){notify('El folio leído debe coincidir con el folio del trámite.');return;}
  const button=event.currentTarget.querySelector('button');button.disabled=true;
  try{const r=await fetch('/api/staff/access-recovery/'+encodeURIComponent(activeRecovery.id)+'/evidence',{method:'POST',credentials:'same-origin',headers:{'Content-Type':file.type},body:file});let data={};try{data=await r.json();}catch{}if(!r.ok)throw Error(data.error||'No se pudo guardar el respaldo.');notify('Oficio firmado guardado como respaldo.');await openRecoveryRequest(activeRecovery.id);loadAccessRecoveryRequests();}
