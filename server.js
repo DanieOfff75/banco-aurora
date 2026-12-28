@@ -330,7 +330,7 @@ registerContracts({app,pool,auth,guardPassword,role,tx,throttle,verifyPolarCode}
 registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move,verifyPolarCode});
 app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
 app.use(express.static(path.join(root,'public')));
-app.get(['/','/app','/access/admin','/setup','/login','/checkout/:id'],(req,res)=>res.sendFile(path.join(root,'public','index.html')));
+app.get(['/','/app','/access/admin','/setup','/login','/recover','/checkout/:id'],(req,res)=>res.sendFile(path.join(root,'public','index.html')));
 app.use((req,res)=>res.status(404).json({error:'Ruta no encontrada'}));
 export default app;
 if(!process.env.VERCEL){const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log('Banco Aurora en puerto '+port));}
