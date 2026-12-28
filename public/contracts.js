@@ -74,6 +74,15 @@ html,body{margin:0;background:white;color:#1b2e41;font-family:Georgia,"Times New
 .contract-signatures>div{border-top:1px solid #5f8792;padding-top:14px;flex:1;font:10px Arial,sans-serif;line-height:1.7;color:#617e89}
 .contract-signatures strong{color:#1c4651}
 .contract-end{margin:35px 0;text-align:center;color:#607786;font:10px Arial,sans-serif}
+.aurora-account-credential{max-width:440px;margin:18px auto;padding:20px;border:1px solid #d4af37;border-radius:12px;background:#102a43;color:#fff;break-inside:avoid;page-break-inside:avoid}
+.aurora-account-credential-brand{font:800 12px Arial,sans-serif;letter-spacing:.14em;color:#d4af37}
+.aurora-account-credential-brand span{display:block;margin-top:5px;color:#b8c7d9;font-size:8px;letter-spacing:.18em}
+.aurora-account-credential h2{margin:22px 0 5px;font:700 18px Arial,sans-serif;color:#fff}
+.aurora-account-credential p{margin:0;color:#d4af37;font:11px Arial,sans-serif}
+.aurora-account-credential svg{display:block;width:100%;height:auto;margin:15px 0 8px;padding:8px;background:#fff;border-radius:4px}
+.aurora-account-credential strong{display:block;text-align:center;color:#fff;font:700 11px monospace}
+.aurora-account-credential small{display:block;margin-top:12px;text-align:center;color:#b8c7d9;font:9px Arial,sans-serif}
+
 `;
 function printContract(){
  if(!current)return;
