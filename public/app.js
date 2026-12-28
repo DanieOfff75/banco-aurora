@@ -2,7 +2,7 @@ import {code128Svg} from './code128.js';
 import {configureReceipts} from './receipts.js';
 import {initAuroraContracts} from './contracts.js';
 const $=s=>document.querySelector(s);const $$=s=>Array.from(document.querySelectorAll(s));
-let currentRole=null;let customerAccounts=[];let mustChange=false;let checkoutMethod='card';
+let currentRole=null;let customerAccounts=[];let customerCreditAgreements=[];let customerCardsCache=[];let customerCreditCardApps=[];let mustChange=false;let checkoutMethod='card';
 let receiptUI=null;
 let contractUI=null;
 function setAuroraTheme(theme){
@@ -16,20 +16,34 @@ function setAuroraTheme(theme){
 $('#themeToggle').onclick=()=>setAuroraTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 setAuroraTheme(document.documentElement.dataset.theme);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function operationLabel(type){return ({deposit:'Depósito',internal:'Transferencia interna',external:'Transferencia externa',card_payment:'Cargo vía tarjeta Aurora',cashback:'Cashback Aurora',yield:'Rendimiento Aurora'})[type]||type;}
+function operationLabel(type){return ({deposit:'Depósito',internal:'Transferencia interna',external:'Transferencia externa',card_payment:'Cargo vía tarjeta Aurora',card_refund:'Reembolso de tarjeta',automatic_payment:'Pago automático',loan_disbursement:'Disposición de crédito',credit_card_interest:'Interés de tarjeta',cashback:'Cashback Aurora',yield:'Rendimiento Aurora'})[type]||type;}
 function setCheckoutMethod(method){checkoutMethod=method==='account'?'account':'card';document.querySelectorAll('[data-checkout-method]').forEach(b=>{const active=b.dataset.checkoutMethod===checkoutMethod;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});const pending=!document.querySelector('#checkoutPayMethods')?.hidden;$('#checkoutForm').hidden=!pending||checkoutMethod!=='card';$('#checkoutAccountForm').hidden=!pending||checkoutMethod!=='account';}
 async function api(url,options={}){const r=await fetch('/api'+url,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...options});let d;try{d=await r.json()}catch{d={error:'Respuesta inesperada'}}if(!r.ok)throw Error(d.error||'Ocurrió un error');return d;}
 function notify(s){const x=$('#toast');x.textContent=s;x.classList.add('show');setTimeout(()=>x.classList.remove('show'),5000);}
 function showAlert(selector,message){const x=$(selector);x.hidden=false;x.textContent=message;}
 function showView(name){$$('.view').forEach(el=>el.hidden=true);$('#'+name+'View').hidden=false;window.scrollTo(0,0);}
+function showCustomerSection(name){
+ if(mustChange)return;
+ const tabs=$$('.customer-tab'),sections=$$('#customerView .portal-content > section[data-customer-section]');
+ if(!tabs.some(t=>t.dataset.customerSection===name))name='accounts';
+ tabs.forEach(t=>{const active=t.dataset.customerSection===name;t.classList.toggle('active',active);t.setAttribute('aria-pressed',String(active));});
+ sections.forEach(s=>{if(s.id==='receiptPanel')return;s.hidden=s.dataset.customerSection!==name;});
+ if(name==='wallet'){refreshCards();refreshCreditCardStatements();}
+ if(name==='credits'){refreshClientCreditApplications();refreshCreditAgreements();refreshCreditCardApplications();}
+ if(name==='disputes'){refreshDisputes();refreshDisputeEligible();}
+ if(name==='payments')refreshPaymentAgreements();
+}
+$$('.customer-tab').forEach(t=>t.addEventListener('click',()=>showCustomerSection(t.dataset.customerSection)));
 function switchStaffSection(name){
- const tabs=$$('.staff-tab');
- const allowed=tabs.map(x=>x.dataset.staffSection);
+ const tabs=$$('.staff-tab'),allowed=tabs.map(x=>x.dataset.staffSection);
  if(!allowed.includes(name))name='registration';
  tabs.forEach(t=>{const active=t.dataset.staffSection===name;t.classList.toggle('active',active);t.setAttribute('aria-pressed',String(active));});
  $$('.staff-panel').forEach(p=>{p.hidden=p.dataset.section!==name;});
  const legacy=$('#staffReceipt');if(legacy)legacy.hidden=true;
- if(name==='credits'&&currentRole==='staff')refreshStaffCreditApplications();
+ if(name==='credits'&&currentRole==='staff'){refreshStaffCreditApplications();refreshStaffCreditCardApplications();}
+ if(name==='disputes'&&currentRole==='staff')refreshStaffDisputes();
+ if(name==='payments'&&currentRole==='staff')refreshStaffPaymentAgreements();
+ if(name==='phone'&&currentRole==='staff')refreshStaffIvrCalls();
  if(name==='contracts'&&currentRole==='staff')contractUI?.loadStaff().catch(e=>notify(e.message));
  if(name==='recovery'&&currentRole==='staff')mountAccessRecovery();
 }
@@ -126,9 +140,14 @@ $('#recoveryResetForm').onsubmit=async e=>{
 };
 $('#loginForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;$('#loginAlert').hidden=true;try{const u=await api('/login',{method:'POST',body:JSON.stringify({...formObject(form),portal:location.pathname==='/access/admin'?'staff':'client'})});currentRole=u.role;mustChange=u.must_change_password;const next=new URLSearchParams(location.search).get('returnTo');route(u.role==='client'&&/^\/checkout\/[0-9a-f-]{36}$/i.test(next||'')?next:u.role==='staff'?'/access/admin':'/app');form.reset();}catch(ex){showAlert('#loginAlert',ex.message);}finally{btn.disabled=false;}};
 $$('.logout').forEach(el=>el.onclick=async()=>{try{await api('/logout',{method:'POST',body:'{}'});}catch{}currentRole=null;route('/');});
-async function refreshCustomer(){try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;$('#customerEmail').textContent=me.email;$('#forcePassword').hidden=!mustChange;$('#transferPanel').hidden=mustChange;$('#historyPanel').hidden=mustChange;$('#accountsPanel').hidden=mustChange;$('#cardsPanel').hidden=mustChange;$('#polarPanel').hidden=mustChange;$('#creditPanel').hidden=mustChange;$('#contractsPanel').hidden=mustChange;if(mustChange)return;const [accounts,ops]=await Promise.all([api('/accounts'),api('/operations')]);refreshCards();refreshPolarStatus();refreshClientCreditApplications();contractUI?.loadClient().catch(e=>notify(e.message));customerAccounts=accounts;$('#customerAccounts').innerHTML=accounts.map(a=>`<article class="account-tile"><div><small>${escape(a.legal_name)} · ${escape(a.kind)}</small><div class="account-identifier">Cuenta de ventanilla · ${escape(a.branch_account_no)}</div><div class="account-identifier">Cuenta interna · ${escape(a.account_no)}</div><div class="account-identifier">Interbancario Aurora · ${escape(a.interbank_demo_id)}</div><div class="account-identifier">Código de sucursal · ${escape(a.branch_route_demo)}</div><div class="account-identifier">Código internacional de Aurora (compartido) · ${escape(a.bic_demo)}</div>${a.account_credential_requested?'<button type="button" class="subtle" data-account-card="'+escape(a.id)+'">▥ Ver tarjetón informativo</button>':'<small class="account-identifier">Tarjetón no solicitado</small>'}</div><div><small>Saldo disponible · MXN</small><br><strong>${Number(a.balance).toLocaleString('es-MX',{minimumFractionDigits:2})}</strong></div></article>`).join('')||'<p>No se encontraron cuentas</p>';$('#customerAccounts').querySelectorAll('[data-account-card]').forEach(button=>button.onclick=()=>openAccountCard(button.dataset.accountCard,'customerAccountCard'));$('#transferSource').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.account_no)}">${escape(a.account_no)}</option>`).join('');$('#customerHistory').innerHTML=ops.map(o=>`<div class="history-item ${o.operation_type==='card_payment'?'history-card-payment':o.operation_type==='cashback'?'history-cashback':''}"><div><strong>${escape(o.description)}</strong><small>${new Date(o.created_at).toLocaleString('es-MX')} · ${escape(operationLabel(o.operation_type))}</small></div><div class="history-actions"><b>${escape(o.amount)}</b>${o.receipt_reference?`<button type="button" class="receipt-history-button" data-receipt="${escape(o.receipt_reference)}">Abrir comprobante</button>`:''}</div></div>`).join('')||'<p>Aún no hay movimientos</p>';$('#customerHistory').querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>receiptUI.open(b.dataset.receipt).catch(e=>notify(e.message)));}catch(ex){notify(ex.message);}}
+async function refreshCustomer(){try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;$('#customerEmail').textContent=me.email;$('#forcePassword').hidden=!mustChange;$('.customer-menu').hidden=mustChange;$('#transferPanel').hidden=mustChange;$('#historyPanel').hidden=mustChange;$('#accountsPanel').hidden=mustChange;$('#cardsPanel').hidden=mustChange;$('#polarPanel').hidden=mustChange;$('#creditPanel').hidden=mustChange;$('#contractsPanel').hidden=mustChange;$('#disputesPanel').hidden=mustChange;$('#paymentAgreementsPanel').hidden=mustChange;if(mustChange)return;const [accounts,ops]=await Promise.all([api('/accounts'),api('/operations')]);refreshCards();refreshCreditCardStatements();refreshPolarStatus();refreshClientCreditApplications();refreshCreditAgreements();refreshCreditCardApplications();refreshDisputes();refreshDisputeEligible();refreshPaymentAgreements();contractUI?.loadClient().catch(e=>notify(e.message));customerAccounts=accounts;showCustomerSection('accounts');$('#customerAccounts').innerHTML=accounts.map(a=>`<article class="account-tile"><div><small>${escape(a.legal_name)} · ${escape(a.kind)}</small><div class="account-identifier">Cuenta de ventanilla · ${escape(a.branch_account_no)}</div><div class="account-identifier">Cuenta interna · ${escape(a.account_no)}</div><div class="account-identifier">Interbancario Aurora · ${escape(a.interbank_demo_id)}</div><div class="account-identifier">Código de sucursal · ${escape(a.branch_route_demo)}</div><div class="account-identifier">Código internacional de Aurora (compartido) · ${escape(a.bic_demo)}</div>${a.account_credential_requested?'<button type="button" class="subtle" data-account-card="'+escape(a.id)+'">▥ Ver tarjetón informativo</button>':'<small class="account-identifier">Tarjetón no solicitado</small>'}</div><div><small>Saldo disponible · MXN</small><br><strong>${Number(a.balance).toLocaleString('es-MX',{minimumFractionDigits:2})}</strong></div></article>`).join('')||'<p>No se encontraron cuentas</p>';$('#customerAccounts').querySelectorAll('[data-account-card]').forEach(button=>button.onclick=()=>openAccountCard(button.dataset.accountCard,'customerAccountCard'));$('#transferSource').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.account_no)}">${escape(a.account_no)}</option>`).join('');$('#paymentDebitAccount').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.id)}">${escape(a.branch_account_no||a.account_no)}</option>`).join('');$('#customerHistory').innerHTML=ops.map(o=>`<div class="history-item ${o.operation_type==='card_payment'?'history-card-payment':o.operation_type==='cashback'?'history-cashback':''}"><div><strong>${escape(o.description)}</strong><small>${new Date(o.created_at).toLocaleString('es-MX')} · ${escape(operationLabel(o.operation_type))}</small></div><div class="history-actions"><b>${escape(o.amount)}</b>${o.receipt_reference?`<button type="button" class="receipt-history-button" data-receipt="${escape(o.receipt_reference)}">Abrir comprobante</button>`:''}</div></div>`).join('')||'<p>Aún no hay movimientos</p>';$('#customerHistory').querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>receiptUI.open(b.dataset.receipt).catch(e=>notify(e.message)));}catch(ex){notify(ex.message);}}
 $('#reloadCustomer').onclick=refreshCustomer;
-async function refreshCards(){try{const cards=await api('/cards'),list=$('#customerCards');const benefit=c=>Number(c.cashback_bps)>0?'Cashback '+(Number(c.cashback_bps)/100).toLocaleString('es-MX')+'%':Number(c.annual_yield_bps)>0?'Rendimiento '+(Number(c.annual_yield_bps)/100).toLocaleString('es-MX')+'% anual':'Débito virtual';list.innerHTML=cards.length?cards.map(c=>`<article class="aurora-virtual-card card-${escape(c.product_code)}"><div class="virtual-card-brand">BANCO AURORA <span>✦</span></div><div class="virtual-card-product">${escape(c.product_name)}</div><div class="virtual-card-digits">•••• &nbsp; •••• &nbsp; •••• &nbsp; ${escape(c.last4)}</div><div class="virtual-card-bottom"><span>${escape(c.legal_name)}<br><small>${String(c.expires_month).padStart(2,'0')}/${c.expires_year} · ${escape(benefit(c))}</small></span><button class="reveal-card" data-card-id="${escape(c.id)}" type="button">Ver datos</button></div></article>`).join(''):'<p>Tu cuenta todavía no tiene tarjetas virtuales. Solicítala en sucursal.</p>';list.querySelectorAll('.reveal-card').forEach(button=>button.onclick=()=>revealCard(button.dataset.cardId));}catch(e){notify(e.message);}}
+async function refreshCards(){try{
+ const cards=await api('/cards'),list=$('#customerCards');customerCardsCache=cards;
+ const benefit=c=>Number(c.cashback_bps)>0?'Cashback '+(Number(c.cashback_bps)/100).toLocaleString('es-MX')+'%':Number(c.annual_yield_bps)>0?'Rendimiento '+(Number(c.annual_yield_bps)/100).toLocaleString('es-MX')+'% anual':'Débito virtual';
+ list.innerHTML=cards.length?cards.map(c=>`<article class="aurora-virtual-card card-${escape(c.product_code)} ${c.card_type==='credit'?'credit-card':''}"><div class="virtual-card-brand">BANCO AURORA <span>${c.card_type==='credit'?'CRÉDITO':'DÉBITO'}</span></div><div class="virtual-card-product">${escape(c.product_name)}</div><div class="virtual-card-digits">•••• &nbsp; •••• &nbsp; •••• &nbsp; ${escape(c.last4)}</div><div class="virtual-card-bottom"><span>${escape(c.legal_name)}<br><small>${String(c.expires_month).padStart(2,'0')}/${c.expires_year} · ${escape(benefit(c))}</small>${c.card_type==='credit'?'<br><small>Línea: $'+(Number(c.credit_limit_cents||0)/100).toLocaleString('es-MX',{minimumFractionDigits:2})+' · Utilizado: $'+(Number(c.credit_balance_cents||0)/100).toLocaleString('es-MX',{minimumFractionDigits:2})+' · Corte día '+c.billing_cycle_day+' / pago día '+c.payment_due_day+'</small>':''}</span>${c.status==='active'?'<button class="reveal-card" data-card-id="'+escape(c.id)+'" type="button">Ver datos</button>':'<small>Por activar</small>'}</div></article>`).join(''):'<p>Tu cartera está vacía. Puedes solicitar una tarjeta en sucursal.</p>';
+ list.querySelectorAll('.reveal-card').forEach(button=>button.onclick=()=>revealCard(button.dataset.cardId));updatePaymentTargets();
+ }catch(e){notify(e.message);}}
 async function revealCard(id){
  const code=prompt('Introduce tu código del autenticador para mostrar los datos de la tarjeta');
  if(!code)return;
@@ -243,11 +262,8 @@ $('#depositPurpose').onchange=()=>{
  field.required=inst;if(!inst)field.value='';
 };
 async function refreshClientCreditApplications(){
- try{
-  const items=await api('/credit/applications');
-  $('#customerCreditApplications').innerHTML=items.length?items.map(v=>
-   '<div class="credit-record"><strong>'+escape(v.requested)+' MXN</strong><span>'+escape(v.term_months)+' meses · '+escape(v.status)+'</span></div>').join('')
-   :'<p>No hay solicitudes de crédito pendientes.</p>';
+ try{const items=await api('/credit/applications');
+  $('#customerCreditApplications').innerHTML=items.length?items.map(v=>'<div class="credit-record"><div><strong>'+escape(v.requested)+' MXN</strong><span>'+escape(v.term_months)+' meses · '+escape(v.status)+' · Score '+escape(v.score_at_application)+' · Capacidad '+(Number(v.affordability_ratio_bps||0)/100).toFixed(1)+'%</span><small>'+escape(v.decision_reason||v.credit_purpose||'Solicitud registrada para revisión.')+'</small></div></div>').join(''):'<p>No hay solicitudes de crédito.</p>';
  }catch(e){notify(e.message);}
 }
 $('#creditApplyForm').onsubmit=async e=>{
@@ -258,25 +274,101 @@ $('#creditApplyForm').onsubmit=async e=>{
  }catch(err){notify(err.message);}finally{button.disabled=false;}
 };
 async function refreshStaffCreditApplications(){
- try{
-  const records=await api('/credit/applications');
-  $('#staffCreditApplications').innerHTML=records.length?records.map(v=>
-   '<article class="credit-record"><div><strong>'+escape(v.legal_name)+'</strong><span>'+escape(v.requested)+' MXN · '+escape(v.term_months)+
-   ' meses · Score '+escape(v.score_at_application)+' · '+escape(v.status)+'</span></div>'+
-   (v.status==='pending'?'<div class="credit-actions"><button class="subtle" data-credit="'+escape(v.id)+'" data-decision="declined">Rechazar</button><button class="primary" data-credit="'+escape(v.id)+'" data-decision="approved">Aprobar revisión</button></div>':'')+'</article>').join('')
-   :'<p>Sin solicitudes de crédito.</p>';
+ try{const records=await api('/credit/applications');
+  $('#staffCreditApplications').innerHTML=records.length?records.map(v=>'<article class="credit-record"><div><strong>'+escape(v.legal_name)+'</strong><span>'+escape(v.requested)+' MXN · '+escape(v.term_months)+' meses · Score '+escape(v.score_at_application)+' · '+escape(v.status)+' · Capacidad '+(Number(v.affordability_ratio_bps||0)/100).toFixed(1)+'%</span><small>Ingreso '+(v.monthly_income_cents?(Number(v.monthly_income_cents)/100).toLocaleString('es-MX',{minimumFractionDigits:2}):'—')+' · Gastos '+(v.monthly_expenses_cents?(Number(v.monthly_expenses_cents)/100).toLocaleString('es-MX',{minimumFractionDigits:2}):'—')+' · Deudas '+(v.existing_debt_payment_cents?(Number(v.existing_debt_payment_cents)/100).toLocaleString('es-MX',{minimumFractionDigits:2}):'—')+' · '+escape(v.employment_type||'—')+' · '+escape(v.credit_purpose||'')+'</small></div>'+(v.status==='pending'?'<div class="credit-actions"><button class="subtle" data-credit="'+escape(v.id)+'" data-decision="declined">Rechazar</button><button class="primary" data-credit="'+escape(v.id)+'" data-decision="approved">Crear oferta</button></div>':'')+'</article>').join(''):'<p>Sin solicitudes de crédito.</p>';
   $$('#staffCreditApplications [data-credit]').forEach(btn=>btn.onclick=()=>decideCredit(btn.dataset.credit,btn.dataset.decision));
  }catch(e){notify(e.message);}
 }
 $('#staffCreditReload').onclick=refreshStaffCreditApplications;
 async function decideCredit(id,decision){
- const code=prompt('Código de seis dígitos del autenticador de sucursal');
- if(!code)return;
- try{
-  await api('/staff/credit/'+encodeURIComponent(id)+'/decision',{method:'POST',body:JSON.stringify({decision,code})});
-  notify('Decisión de solicitud registrada. No se desembolsaron fondos.');await refreshStaffCreditApplications();
+ const code=prompt('Código de seis dígitos del autenticador de sucursal');if(!code)return;
+ const note=prompt('Motivo y observaciones de la decisión (mínimo 8 caracteres)');if(!note||note.trim().length<8)return;
+ const payload={decision,code,note:note.trim()};
+ if(decision==='approved'){payload.annualRateBps=Number(prompt('Tasa anual en puntos base (2400 = 24%). Sugerencia: 2400','2400'));if(!Number.isInteger(payload.annualRateBps))return;const amount=prompt('Monto aprobado en MXN (vacío para usar el solicitado)');if(amount)payload.approvedAmount=amount;}
+ try{const r=await api('/staff/credit/'+encodeURIComponent(id)+'/underwrite',{method:'POST',body:JSON.stringify(payload)});notify(decision==='approved'?'Oferta creada: '+r.monthlyPayment+' MXN al mes. El cliente debe aceptarla para recibir fondos.':'Solicitud rechazada.');await refreshStaffCreditApplications();}
+ catch(e){notify(e.message);}
+}
+
+async function refreshCreditCardStatements(){
+ try{const rows=await api('/credit-card/statements');$('#customerCreditCardStatements').innerHTML=rows.length?rows.map(s=>'<article class="credit-record"><div><strong>'+escape(s.product_name)+' · •••• '+escape(s.last4)+'</strong><span>Corte '+escape(s.closing_date)+' · Pagar antes del '+escape(s.due_date)+' · '+escape(s.status)+'</span><small>Saldo al corte $'+escape(s.balance)+' · Pago mínimo $'+escape(s.minimum)+' · Pagado $'+escape(s.paid)+'</small></div></article>').join(''):'<p>Tus estados de cuenta aparecerán aquí al llegar la fecha de corte de tu tarjeta.</p>';}catch(e){notify(e.message);}
+}
+$('#reloadCreditStatements').onclick=refreshCreditCardStatements;
+async function refreshCreditAgreements(){
+ try{customerCreditAgreements=await api('/credit/agreements');
+  $('#customerCreditAgreements').innerHTML=customerCreditAgreements.length?customerCreditAgreements.map(a=>'<article class="credit-record"><div><strong>Crédito '+escape(a.principal)+' MXN</strong><span>'+escape(a.term_months)+' meses · '+escape(a.status)+' · Pago mensual '+escape(a.installment)+' · Saldo '+escape(a.outstanding)+'</span><small>Tasa anual '+(Number(a.annual_rate_bps)/100).toFixed(2)+'% · Próximo pago '+escape(a.next_due_date||'—')+'</small><details><summary>Ver calendario de pagos</summary>'+(a.installments||[]).map(i=>'<small>Pago '+escape(i.number)+' · '+escape(i.dueDate)+' · '+escape(i.amount)+' MXN · '+escape(i.status)+'</small>').join('')+'</details></div>'+(a.status==='approved'?'<button class="primary" type="button" data-accept-loan="'+escape(a.id)+'">Revisar y aceptar oferta</button>':'')+'</article>').join(''):'<p>No tienes ofertas ni créditos activos.</p>';
+  $$('#customerCreditAgreements [data-accept-loan]').forEach(b=>b.onclick=()=>acceptLoanOffer(b.dataset.acceptLoan));updatePaymentTargets();
  }catch(e){notify(e.message);}
 }
+async function acceptLoanOffer(id){const code=prompt('Introduce tu Clave Polar para aceptar la oferta y recibir el depósito en tu cuenta.');if(!code)return;try{const r=await api('/credit/agreements/'+encodeURIComponent(id)+'/accept',{method:'POST',body:JSON.stringify({code})});notify('Crédito aceptado y depositado. Referencia: '+r.reference);await refreshCustomer();}catch(e){notify(e.message);}}
+async function refreshCreditCardApplications(){
+ try{customerCreditCardApps=await api('/credit-card/applications');
+  $('#customerCreditCardApplications').innerHTML=customerCreditCardApps.length?customerCreditCardApps.map(a=>'<article class="credit-record"><div><strong>Tarjeta Aurora Crédito · Línea solicitada '+escape(a.requestedLimit)+' MXN</strong><span>'+escape(a.status)+' · Score '+escape(a.score_at_application)+' · Capacidad '+(Number(a.affordability_ratio_bps||0)/100).toFixed(1)+'%</span><small>'+escape(a.decision_note||'Solicitud enviada a revisión.')+'</small></div>'+(a.status==='approved'&&a.card_id&&!a.accepted_at?'<button class="primary" type="button" data-accept-credit-card="'+escape(a.card_id)+'">Aceptar y activar tarjeta</button>':'')+'</article>').join(''):'<p>No tienes solicitudes de tarjeta de crédito.</p>';
+  $$('#customerCreditCardApplications [data-accept-credit-card]').forEach(b=>b.onclick=()=>acceptCreditCard(b.dataset.acceptCreditCard));updatePaymentTargets();
+ }catch(e){notify(e.message);}
+}
+async function acceptCreditCard(id){const code=prompt('Introduce tu Clave Polar para aceptar las condiciones y activar tu tarjeta de crédito.');if(!code)return;try{await api('/credit-card/'+encodeURIComponent(id)+'/accept',{method:'POST',body:JSON.stringify({code})});notify('Tarjeta de crédito activada y agregada a tu cartera.');await refreshCards();await refreshCreditCardApplications();}catch(e){notify(e.message);}}
+async function refreshDisputeEligible(){
+ try{const rows=await api('/disputes/eligible');$('#disputeOperation').innerHTML='<option value="">Selecciona un cargo con tarjeta</option>'+rows.map(x=>'<option value="'+escape(x.operation_id)+'">'+escape(x.merchant)+' · '+escape(x.amount)+' MXN · '+new Date(x.created_at).toLocaleDateString('es-MX')+' · •••• '+escape(x.last4)+'</option>').join('');}catch(e){$('#disputeOperation').innerHTML='<option value="">No fue posible cargar los cargos</option>';}
+}
+async function refreshDisputes(){
+ try{const rows=await api('/disputes');$('#customerDisputes').innerHTML=rows.length?rows.map(d=>'<article class="credit-record"><div><strong>'+escape(d.folio)+' · '+escape(d.amount)+' MXN</strong><span>'+escape(d.status)+' · '+escape(d.reason)+' · '+new Date(d.opened_at).toLocaleString('es-MX')+'</span><small>'+escape(d.resolution_note||d.description)+'</small></div><button class="subtle" type="button" data-dispute-events="'+escape(d.id)+'">Ver seguimiento</button></article>').join(''):'<p>No tienes reclamos registrados.</p>';
+  $$('#customerDisputes [data-dispute-events]').forEach(b=>b.onclick=()=>showDisputeTimeline(b.dataset.disputeEvents));
+ }catch(e){notify(e.message);}
+}
+async function showDisputeTimeline(id){
+ try{const rows=await api('/disputes/'+encodeURIComponent(id)+'/events'),names={claim_submitted:'Reclamo recibido',status_changed:'Estado actualizado',refund_issued:'Reembolso emitido'};
+  $('#customerDisputeTimeline').innerHTML='<h4>Seguimiento del reclamo</h4>'+rows.map(x=>'<article class="credit-record"><div><strong>'+escape(names[x.event_type]||x.event_type)+'</strong><span>'+new Date(x.created_at).toLocaleString('es-MX')+' · '+escape(x.from_status||'')+(x.to_status?' → '+escape(x.to_status):'')+'</span><small>'+escape(x.note||'')+'</small></div></article>').join('');
+ }catch(e){notify(e.message);}
+}
+async function refreshPaymentAgreements(){
+ try{const rows=await api('/payment-agreements');$('#customerPaymentAgreements').innerHTML=rows.length?rows.map(p=>'<article class="credit-record"><div><strong>'+(p.credit_agreement_id?'Crédito personal':'Tarjeta de crédito •••• '+escape(p.card_last4||'—'))+' · '+escape(p.payment_mode)+'</strong><span>Cuenta '+escape(p.branch_account_no)+' · '+escape(p.status)+' · Próximo cargo '+escape(p.next_run_date)+' · Sobregiro '+(p.allow_overdraft?'autorizado hasta $'+escape(p.overdraftLimit):'no autorizado')+'</span></div><div class="credit-actions">'+(p.status==='active'?'<button class="subtle" type="button" data-payment-status="'+escape(p.id)+'" data-status="paused">Pausar</button>':'')+(['paused','past_due'].includes(p.status)?'<button class="subtle" type="button" data-payment-status="'+escape(p.id)+'" data-status="active">Reactivar</button>':'')+(p.status!=='cancelled'?'<button class="subtle" type="button" data-payment-status="'+escape(p.id)+'" data-status="cancelled">Cancelar</button>':'')+'</div></article>').join(''):'<p>Aún no tienes acuerdos de pago.</p>';
+  $$('#customerPaymentAgreements [data-payment-status]').forEach(b=>b.onclick=async()=>{if(b.dataset.status==='cancelled'&&!confirm('¿Cancelar este acuerdo de pago?'))return;try{await api('/payment-agreements/'+encodeURIComponent(b.dataset.paymentStatus),{method:'PATCH',body:JSON.stringify({status:b.dataset.status})});await refreshPaymentAgreements();notify('Acuerdo actualizado.');}catch(e){notify(e.message);}});
+ }catch(e){notify(e.message);}
+}
+function updatePaymentTargets(){
+ const type=$('#paymentTargetType')?.value||'loan',select=$('#paymentTargetId');if(!select)return;
+ const items=type==='loan'?customerCreditAgreements.filter(a=>['active','delinquent'].includes(a.status)).map(a=>({id:a.id,label:'Crédito '+a.principal+' · saldo '+a.outstanding})):customerCardsCache.filter(a=>a.card_type==='credit'&&a.status==='active').map(a=>({id:a.id,label:'Tarjeta •••• '+a.last4+' · '+a.product_name}));
+ select.innerHTML=items.length?items.map(x=>'<option value="'+escape(x.id)+'">'+escape(x.label)+'</option>').join(''):'<option value="">No hay productos elegibles</option>';
+}
+$('#paymentTargetType').addEventListener('change',updatePaymentTargets);
+$('#creditCardApplyForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;try{const r=await api('/credit-card/applications',{method:'POST',body:JSON.stringify(formObject(form))});form.reset();notify('Solicitud de tarjeta recibida · Score '+r.score_at_application+' · pago estimado '+r.estimatedMonthlyPayment);await refreshCreditCardApplications();}catch(ex){notify(ex.message);}finally{button.disabled=false;}};
+$('#disputeForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;try{const r=await api('/disputes',{method:'POST',body:JSON.stringify(formObject(form))});form.reset();notify('Reclamo registrado con folio '+r.folio);await refreshDisputes();await refreshDisputeEligible();}catch(ex){notify(ex.message);}finally{button.disabled=false;}};
+$('#reloadDisputes').onclick=()=>{refreshDisputes();refreshDisputeEligible();};
+$('#paymentAgreementForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;try{const v=formObject(form),type=$('#paymentTargetType').value,target=$('#paymentTargetId').value,payload={debitAccountId:v.debitAccountId,paymentMode:v.paymentMode,fixedAmount:v.fixedAmount,debitDay:Number(v.debitDay)};if(type==='loan')payload.creditAgreementId=target;else payload.creditCardId=target;await api('/payment-agreements',{method:'POST',body:JSON.stringify(payload)});form.reset();notify('Acuerdo de pago creado.');await refreshPaymentAgreements();updatePaymentTargets();}catch(ex){notify(ex.message);}finally{button.disabled=false;}};
+$('#reloadPaymentAgreements').onclick=refreshPaymentAgreements;
+async function refreshStaffDisputes(){
+ try{const rows=await api('/disputes');$('#staffDisputes').innerHTML=rows.length?rows.map(d=>'<article class="credit-record"><div><strong>'+escape(d.folio)+' · '+escape(d.customer_name||'Titular')+' · '+escape(d.amount)+' MXN</strong><span>'+escape(d.status)+' · '+escape(d.reason)+' · '+new Date(d.opened_at).toLocaleString('es-MX')+'</span><small>'+escape(d.description)+'</small></div><div class="credit-actions">'+['under_review','awaiting_evidence','approved','rejected'].filter(s=>!['approved','rejected','closed'].includes(d.status)).map(s=>'<button class="'+(s==='approved'?'primary':'subtle')+'" type="button" data-dispute="'+escape(d.id)+'" data-status="'+s+'">'+({under_review:'Investigar',awaiting_evidence:'Solicitar evidencia',approved:'Reembolsar',rejected:'Rechazar'}[s])+'</button>').join('')+'</div></article>').join(''):'<p>No hay reclamos en cola.</p>';
+  $$('#staffDisputes [data-dispute]').forEach(b=>b.onclick=()=>reviewDispute(b.dataset.dispute,b.dataset.status));
+ }catch(e){notify(e.message);}
+}
+async function reviewDispute(id,status){const note=prompt('Registra la validación y fundamento de esta decisión (mínimo 8 caracteres).');if(!note||note.trim().length<8)return;const code=prompt('Código de seis dígitos del autenticador de sucursal.');if(!code)return;try{const r=await api('/staff/disputes/'+encodeURIComponent(id)+'/status',{method:'POST',body:JSON.stringify({status,note:note.trim(),code})});notify(status==='approved'?'Reclamo aprobado. Reembolso: '+r.refundReference:'Estado del reclamo actualizado.');await refreshStaffDisputes();}catch(e){notify(e.message);}}
+async function refreshStaffCreditCardApplications(){
+ try{const rows=await api('/credit-card/applications');$('#staffCreditCardApplications').innerHTML=rows.length?rows.map(a=>'<article class="credit-record"><div><strong>'+escape(a.legal_name)+' · Línea solicitada '+escape(a.requestedLimit)+' MXN</strong><span>'+escape(a.status)+' · Score '+escape(a.score_at_application)+' · Capacidad '+(Number(a.affordability_ratio_bps||0)/100).toFixed(1)+'%</span><small>'+escape(a.purpose||'')+'</small></div>'+(a.status==='pending'?'<div class="credit-actions"><button class="subtle" data-credit-card-app="'+escape(a.id)+'" data-decision="declined">Rechazar</button><button class="primary" data-credit-card-app="'+escape(a.id)+'" data-decision="approved">Aprobar y emitir tarjeta</button></div>':'')+'</article>').join(''):'<p>Sin solicitudes de tarjeta de crédito.</p>';
+  $$('#staffCreditCardApplications [data-credit-card-app]').forEach(b=>b.onclick=()=>decideCreditCardApplication(b.dataset.creditCardApp,b.dataset.decision));
+ }catch(e){notify(e.message);}
+}
+async function decideCreditCardApplication(id,decision){
+ const code=prompt('Código del autenticador de sucursal');if(!code)return;const note=prompt('Fundamento de la decisión (mínimo 8 caracteres)');if(!note||note.trim().length<8)return;
+ const payload={decision,code,note:note.trim()};
+ if(decision==='approved'){payload.approvedLimit=prompt('Línea aprobada en MXN (máximo la solicitada)');payload.annualInterestBps=Number(prompt('Tasa anual en puntos base (3600 = 36%)','3600'));payload.billingCycleDay=Number(prompt('Día de corte (1 a 28)','5'));payload.paymentDueDay=Number(prompt('Día de pago (posterior al corte)','25'));}
+ try{await api('/staff/credit-card-applications/'+encodeURIComponent(id)+'/decision',{method:'POST',body:JSON.stringify(payload)});notify('Resolución de tarjeta registrada. Si fue aprobada, el titular debe aceptar para activarla.');await refreshStaffCreditCardApplications();}catch(e){notify(e.message);}
+}
+$('#staffCreditCardReload').onclick=refreshStaffCreditCardApplications;
+$('#staffDisputesReload').onclick=refreshStaffDisputes;
+async function refreshStaffPaymentAgreements(){
+ try{const rows=await api('/payment-agreements');$('#staffPaymentAgreements').innerHTML=rows.length?rows.map(p=>'<article class="credit-record"><div><strong>'+escape(p.customer_name||'Titular')+' · '+escape(p.payment_mode)+'</strong><span>Cuenta '+escape(p.branch_account_no)+' · '+escape(p.status)+' · Próximo cargo '+escape(p.next_run_date)+'</span><small>'+(p.credit_agreement_id?'Crédito personal':'Tarjeta •••• '+escape(p.card_last4||'—'))+' · Sobregiro '+(p.allow_overdraft?'autorizado $'+escape(p.overdraftLimit):'no autorizado')+'</small></div><div class="credit-actions">'+(p.allow_overdraft?'<button class="subtle" type="button" data-overdraft="'+escape(p.id)+'" data-enabled="false">Revocar sobregiro</button>':'<button class="primary" type="button" data-overdraft="'+escape(p.id)+'" data-enabled="true">Autorizar sobregiro</button>')+'</div></article>').join(''):'<p>No hay acuerdos de pago registrados.</p>';
+  $$('#staffPaymentAgreements [data-overdraft]').forEach(b=>b.onclick=()=>authorizePaymentOverdraft(b.dataset.overdraft,b.dataset.enabled==='true'));
+ }catch(e){notify(e.message);}
+}
+async function authorizePaymentOverdraft(id,enabled){const code=prompt('Código del autenticador de sucursal.');if(!code)return;let limit='0.00';if(enabled){limit=prompt('Límite máximo de saldo negativo autorizado (MXN). Máximo $50,000.','1000.00');if(!limit)return;}try{await api('/staff/payment-agreements/'+encodeURIComponent(id)+'/overdraft',{method:'POST',body:JSON.stringify({enabled,limit,code})});notify(enabled?'Sobregiro autorizado con límite de '+limit+' MXN.':'Sobregiro revocado.');await refreshStaffPaymentAgreements();}catch(e){notify(e.message);}}
+$('#staffPaymentAgreementsReload').onclick=refreshStaffPaymentAgreements;
+async function refreshStaffIvrCalls(){
+ try{const data=await api('/staff/ivr/calls');$('#staffIvrStatus').textContent=data.configured?(data.agentConfigured?'Contestadora conectada · asesor configurado':'Contestadora lista · falta configurar el número de atención'):'Webhook preparado · falta configurar la clave de firma del proveedor telefónico.';$('#staffIvrWebhook').textContent=data.webhook;
+  $('#staffIvrCalls').innerHTML=data.calls.length?data.calls.map(x=>'<article class="credit-record"><div><strong>'+escape(x.caller_number_masked||'Número privado')+' · '+escape(x.call_status)+'</strong><span>'+new Date(x.created_at).toLocaleString('es-MX')+' · Opción '+escape(x.menu_selection||'sin selección')+'</span><small>Destino '+escape(x.dialed_number_masked||'—')+' · Duración '+escape(x.duration_seconds??'—')+' s · '+escape(x.provider_call_id||'sin ID')+'</small></div></article>').join(''):'<p>Aún no hay llamadas registradas.</p>';
+ }catch(e){notify(e.message);}
+}
+$('#staffPaymentAgreementsReload').onclick=refreshStaffPaymentAgreements;
+$('#staffIvrReload').onclick=refreshStaffIvrCalls;
 $('#customerForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;try{const r=await api('/staff/customers',{method:'POST',body:JSON.stringify(formObject(form))});const box=$('#newCredentials');box.hidden=false;box.innerHTML=`<strong>Cuenta creada: ${escape(r.account)}</strong><p>Contrato expedido: <strong>${escape(r.contract?.folio||'—')}</strong></p><p>Entregar las credenciales solamente a su titular. Esta información se muestra una sola vez.</p><code>Usuario: ${escape(r.email)}</code><code>Contraseña temporal: ${escape(r.temporaryPassword)}</code><p class="small-muted">Escanea este QR con tu aplicación de autenticación:</p><img class="authenticator-qr" alt="QR de configuración TOTP" src="${escape(r.totpQrDataUrl)}"><code>Semilla de respaldo: ${escape(r.totpSecret)}</code><button type="button" class="primary" id="newContractOpen">📜 Consultar contrato y guardar PDF</button>${r.accountCredential?.requested?'<button type="button" class="subtle" id="newAccountCardOpen">▥ Imprimir tarjetón informativo</button>':''}`;$('#newContractOpen').onclick=()=>contractUI.open(r.contract.id).catch(e=>notify(e.message));if(r.accountCredential?.requested)$('#newAccountCardOpen').onclick=()=>{switchStaffSection('identification');openAccountCard(r.accountCredential.accountId,'accountCardResult');};form.reset();adjustSignupProducts();notify(r.card?'Cuenta y tarjeta '+r.card.productCode+' registradas':'Cuenta abierta sin tarjeta');await refreshStaff();}catch(ex){notify(ex.message);}finally{btn.disabled=false;}};
 $('#depositForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;try{const r=await api('/staff/deposit',{method:'POST',body:JSON.stringify({...formObject(form),key:key()})});form.reset();await refreshStaff();await showReceipt(r.reference,r.institutionalCashDeposit?'Depósito institucional ITHLA confirmado':'Depósito exitoso');}catch(ex){notify(ex.message);}finally{btn.disabled=false;}};
 

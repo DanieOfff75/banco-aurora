@@ -8,13 +8,15 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {sha256,hashPassword,checkPassword,newToken,newTotpSecret,verifyTotp,parseCents,centsToMoney} from './crypto.js';
 import {registerVirtualBanking} from './lib/virtual-banking.js';
+import {registerServicing} from './lib/servicing.js';
+import {registerCreditOffers} from './lib/credit-offers.js';
 import {registerPolar,verifyPolarCode} from './lib/polar.js';
 import {issueCard} from './lib/products.js';
 import {issueContract,registerContracts} from './lib/contracts.js';
 const {Pool}=pg;
 if(!process.env.DATABASE_URL)throw new Error('Configura DATABASE_URL antes de iniciar');
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSL==='true'?{rejectUnauthorized:true}:undefined,max:10});
-const app=express();app.disable('x-powered-by');app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:'16kb'}));
+const app=express();app.disable('x-powered-by');app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:'16kb'}));app.use(express.urlencoded({extended:false,limit:'16kb'}));
 const root=path.dirname(fileURLToPath(import.meta.url));
 const cookies=req=>Object.fromEntries((req.headers.cookie||'').split(';').filter(Boolean).map(x=>{const i=x.indexOf('=');return [x.slice(0,i).trim(),x.slice(i+1).trim()]}));
 function setSessionCookie(res,token){res.cookie('aurora_session',token,{httpOnly:true,secure:process.env.SESSION_SECURE==='true',sameSite:'strict',maxAge:8*60*60*1000,path:'/'});}
@@ -141,9 +143,9 @@ app.get('/api/account-card/:id',auth,guardPassword,async(req,res)=>{try{
  res.setHeader('Cache-Control','no-store');res.json(accountCredentialView(r.rows[0]));
  }catch(e){err(res,e);}});
 app.get('/api/operations',auth,guardPassword,async(req,res)=>{try{
- const limit=30;const filter=req.user.role==='client'?`AND (a.customer_id=$1)` : '';
+ const limit=30;const filter=req.user.role==='client'?`AND (a.customer_id=$1 OR EXISTS(SELECT 1 FROM payment_intents pi JOIN virtual_cards vc ON vc.id=pi.card_id JOIN accounts ca ON ca.id=vc.account_id WHERE pi.operation_id=o.id AND ca.customer_id=$1) OR EXISTS(SELECT 1 FROM credit_card_transactions ct JOIN virtual_cards cv ON cv.id=ct.card_id JOIN accounts ca ON ca.id=cv.account_id WHERE ct.operation_id=o.id AND ca.customer_id=$1))` : '';
  const args=req.user.role==='client'?[req.user.customer_id]:[];
- const r=await pool.query(`SELECT DISTINCT o.id,o.receipt_reference,o.operation_type,o.description,o.amount_cents::text,o.destination_label,o.created_at FROM operations o JOIN postings p ON p.operation_id=o.id JOIN accounts a ON a.id=p.account_id WHERE true ${filter} ORDER BY o.created_at DESC LIMIT ${limit}`,args);
+ const r=await pool.query(`SELECT DISTINCT o.id,o.receipt_reference,o.operation_type,o.description,o.amount_cents::text,o.destination_label,o.created_at FROM operations o LEFT JOIN postings p ON p.operation_id=o.id LEFT JOIN accounts a ON a.id=p.account_id WHERE (a.id IS NOT NULL OR EXISTS(SELECT 1 FROM payment_intents pi WHERE pi.operation_id=o.id AND pi.card_id IS NOT NULL) OR EXISTS(SELECT 1 FROM credit_card_transactions ct WHERE ct.operation_id=o.id)) ${filter} ORDER BY o.created_at DESC LIMIT ${limit}`,args);
  res.json(r.rows.map(x=>({...x,amount:m(x.amount_cents)})));
  }catch(e){err(res,e);}});
 app.post('/api/staff/customers',auth,role('staff'),guardPassword,async(req,res)=>{try{
@@ -218,7 +220,7 @@ app.get('/api/receipts/:reference',auth,guardPassword,async(req,res)=>{try{
  if(!/^AU-[0-9A-F]{32}$/.test(reference))fail('Referencia inválida');
  const r=await pool.query(`SELECT o.id,o.receipt_reference,o.operation_type,o.description,
   o.amount_cents::text,o.destination_label,o.created_at,o.actor_id,
-  EXISTS(SELECT 1 FROM postings p JOIN accounts a ON a.id=p.account_id WHERE p.operation_id=o.id AND a.customer_id=$2) AS belongs
+  (EXISTS(SELECT 1 FROM postings p JOIN accounts a ON a.id=p.account_id WHERE p.operation_id=o.id AND a.customer_id=$2) OR EXISTS(SELECT 1 FROM payment_intents pi JOIN virtual_cards vc ON vc.id=pi.card_id JOIN accounts a ON a.id=vc.account_id WHERE pi.operation_id=o.id AND a.customer_id=$2) OR EXISTS(SELECT 1 FROM credit_card_transactions ct JOIN virtual_cards vc ON vc.id=ct.card_id JOIN accounts a ON a.id=vc.account_id WHERE ct.operation_id=o.id AND a.customer_id=$2)) AS belongs
  FROM operations o WHERE upper(o.receipt_reference)=$1`,[reference,req.user.customer_id||null]);
  const op=r.rows[0];if(!op||req.user.role!=='staff'&&!op.belongs)fail('Comprobante no disponible',404);
  res.json({reference:op.receipt_reference,operationType:op.operation_type,description:op.description,
@@ -391,6 +393,8 @@ app.post('/api/recover-access',throttle,async(req,res)=>{try{
 registerPolar({app,pool,auth,guardPassword,throttle});
 registerContracts({app,pool,auth,guardPassword,role,tx,throttle,verifyPolarCode});
 registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move,verifyPolarCode,throttle});
+registerServicing({app,pool,auth,guardPassword,role,tx,verifyTotp,verifyPolarCode});
+registerCreditOffers({app,pool,auth,guardPassword,role,tx,verifyTotp,verifyPolarCode});
 app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
 app.use(express.static(path.join(root,'public')));
 app.get(['/','/app','/access/admin','/setup','/login','/recover','/checkout/:id'],(req,res)=>res.sendFile(path.join(root,'public','index.html')));

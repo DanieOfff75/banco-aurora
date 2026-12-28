@@ -393,3 +393,24 @@ html[data-theme="light"] .aurora-contract-item small{color:#5f737a}
 .virtual-card-product{z-index:1;font-size:10px;text-transform:uppercase;letter-spacing:.16em;font-weight:800;opacity:.9}.aurora-virtual-card{isolation:isolate}
 .aurora-virtual-card.card-base{background:linear-gradient(135deg,#102c43,#176c70 60%,#263c61)}.aurora-virtual-card.card-cashback{background:linear-gradient(135deg,#30234f,#6b438e 55%,#b56c87)}.aurora-virtual-card.card-yield{background:linear-gradient(135deg,#0d3c39,#1d7868 55%,#9b9b55)}.aurora-virtual-card.card-premium{background:linear-gradient(135deg,#181d2c,#4c4651 52%,#b69a50);color:#fff7e2}.aurora-virtual-card.card-premium .virtual-card-brand span{color:#f0d78a}.aurora-virtual-card.card-premium .virtual-card-bottom small{color:#f3dfb4}
 @media(max-width:640px){.staff-card-product{grid-template-columns:1fr}.staff-card-product>strong{grid-row:2}.account-card-issue{padding:13px}}
+
+/* Customer portal: focused sections and a wallet-first card experience. */
+.customer-menu .customer-tab{display:block;width:100%;border:0;background:transparent;color:#eaf2f3;text-align:left;padding:13px 15px;border-radius:9px;font:inherit;font-size:12px;cursor:pointer;transition:background .18s ease,transform .18s ease}
+.customer-menu .customer-tab:hover{background:#ffffff18;transform:translateX(2px)}
+.customer-menu .customer-tab.active{background:linear-gradient(100deg,#ffffff24,#ffffff0d);box-shadow:inset 3px 0 #d8b86d;color:#fff}
+.portal-content>section[data-customer-section][hidden]{display:none!important}
+.customer-menu{display:flex;flex-direction:column;gap:4px}
+.aurora-virtual-card.card-credit_classic{background:linear-gradient(135deg,#201c35,#54416d 48%,#a77c53);border:1px solid #d7b47766}
+.aurora-virtual-card.credit-card .virtual-card-brand span{font-size:10px;letter-spacing:.14em;border:1px solid #e5d7af88;padding:5px 8px;border-radius:30px}
+.aurora-virtual-card.credit-card .virtual-card-product:after{content:'LÍNEA REVOLVENTE';display:block;font-size:9px;letter-spacing:.16em;color:#f1dcb5;margin-top:4px}
+#disputesPanel textarea,#creditPanel textarea{min-height:95px;resize:vertical}
+#customerCreditAgreements,#customerCreditCardApplications,#customerPaymentAgreements,#customerDisputes,#customerDisputeTimeline,#customerCreditCardStatements,#staffDisputes,#staffCreditCardApplications,#staffPaymentAgreements,#staffIvrCalls{display:grid;gap:10px;margin-top:14px}
+#paymentFixedAmount:disabled{opacity:.45}
+@media(max-width:750px){
+ .portal-grid{grid-template-columns:1fr;gap:14px}
+ .side-menu.customer-menu{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:14px}
+ .customer-menu strong{grid-column:1/-1;margin:4px 8px 8px}
+ .customer-menu .customer-tab{padding:12px 10px;font-size:11px;min-height:42px}
+ .portal-content{gap:14px}
+ .portal-content>.panel,.portal-content>section.panel{padding:18px}
+}

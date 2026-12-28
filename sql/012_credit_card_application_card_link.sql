@@ -1,0 +1,1 @@
+ALTER TABLE public.credit_card_applications ADD COLUMN IF NOT EXISTS card_id uuid REFERENCES public.virtual_cards(id);
