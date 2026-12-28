@@ -29,6 +29,7 @@ function switchStaffSection(name){
  const legacy=$('#staffReceipt');if(legacy)legacy.hidden=true;
  if(name==='credits'&&currentRole==='staff')refreshStaffCreditApplications();
  if(name==='contracts'&&currentRole==='staff')contractUI?.loadStaff().catch(e=>notify(e.message));
+ if(name==='recovery'&&currentRole==='staff')mountAccessRecovery();
 }
 $$('.staff-tab').forEach(t=>t.onclick=()=>switchStaffSection(t.dataset.staffSection));
 function route(path,replace=false){if(replace)history.replaceState({},'',path);else history.pushState({},'',path);render();}
@@ -37,6 +38,69 @@ $('#loginNav').onclick=()=>route('/login');$('#heroLogin').onclick=()=>route('/l
 function formObject(form){return Object.fromEntries(new FormData(form));}
 function accountCardMarkup(card){
  return '<article class="aurora-account-credential"><div class="aurora-account-credential-brand">✦ BANCO AURORA <span>TARJETÓN INFORMATIVO</span></div><h2>'+escape(card.holder)+'</h2><p>'+escape(card.kind)+' · '+escape(card.accountMasked)+'</p><div class="account-card-meta"><span>Estado: '+escape(card.status)+'</span><span>Moneda: '+escape(card.currency)+'</span></div>'+code128Svg(card.reference,{height:44,moduleWidth:1.25})+'<strong class="account-card-reference">'+escape(card.reference)+'</strong><small>'+escape(card.warning)+'</small></article>';
+}
+let recoveryOcrWorker=null,activeRecovery=null,currentEvidenceFile=null;
+function mountAccessRecovery(){
+ const root=$('#accessRecoveryPanel');if(!root)return;
+ root.innerHTML='<form id="accessRecoveryLookupForm" class="inline-form"><label>Correo o número de cuenta<input name="identifier" required placeholder="correo@cliente.mx / cuenta"></label><button class="primary" type="submit">Buscar cliente</button></form><div id="accessRecoveryMatches" class="mt-3"></div><div id="accessRecoveryCurrent" class="mt-3"></div><div id="accessRecoveryList" class="mt-4"></div>';
+ $('#accessRecoveryLookupForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;try{const rows=await api('/staff/access-recovery/lookup',{method:'POST',body:JSON.stringify({identifier:new FormData(form).get('identifier')})});$('#accessRecoveryMatches').innerHTML=rows.length?rows.map(row=>'<article class="panel mt-2"><b>'+escape(row.legal_name)+'</b><p>'+escape(row.email)+' · '+escape(row.account_masked)+' · '+escape(row.kind)+'</p><button class="primary" type="button" data-recovery-account="'+escape(row.account_id)+'">Iniciar recuperación</button></article>').join(''):'<p>No se encontraron cuentas.</p>';$('#accessRecoveryMatches').querySelectorAll('[data-recovery-account]').forEach(btn=>btn.onclick=()=>startAccessRecovery(btn.dataset.recoveryAccount));}catch(ex){$('#accessRecoveryMatches').textContent=ex.message;}finally{button.disabled=false;}};
+ loadAccessRecoveryRequests();
+}
+async function startAccessRecovery(accountId){
+ const reason=prompt('Describe el motivo de recuperación (pérdida de acceso, cambio de dispositivo, etc.):');if(!reason||reason.trim().length<8)return;
+ try{const request=await api('/staff/access-recovery',{method:'POST',body:JSON.stringify({accountId,reason:reason.trim()})});activeRecovery=request;renderActiveRecovery(request);loadAccessRecoveryRequests();notify('Solicitud creada. Imprime el oficio y solicita la firma del titular.');}
+ catch(e){notify(e.message);}
+}
+function printRecoveryOffice(request){
+ const w=window.open('','_blank');if(!w){notify('Permite ventanas emergentes para imprimir el oficio.');return;}
+ const date=new Date(request.created_at||Date.now()).toLocaleString('es-MX');
+ w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Oficio '+escape(request.folio)+'</title><style>body{font:14px Arial,sans-serif;color:#172b3c;margin:42px;line-height:1.55}.head{border-bottom:3px solid #d4af37;padding-bottom:16px;margin-bottom:24px}.brand{font-size:24px;font-weight:800;color:#102a43;letter-spacing:.15em}.sub{font-size:10px;letter-spacing:.18em;color:#008080}.folio{float:right;font-family:monospace;font-weight:bold}.field{border:1px solid #cbd5e1;padding:12px;margin:10px 0;border-radius:6px}.label{font-size:10px;text-transform:uppercase;color:#64748b}.value{font-weight:700;margin-top:4px}.notice{background:#f1f5f9;padding:14px;border-left:4px solid #008080;margin:22px 0}.signatures{display:flex;gap:50px;margin-top:80px}.sign{flex:1;border-top:1px solid #334155;padding-top:8px;text-align:center;font-size:11px}.foot{margin-top:45px;font-size:10px;color:#64748b;text-align:center}@media print{body{margin:22mm}.field,.notice{break-inside:avoid}}</style></head><body><header class="head"><span class="folio">'+escape(request.folio)+'</span><div class="brand">✦ BANCO AURORA</div><div class="sub">OFICIO DE SOLICITUD · RECUPERACIÓN DE ACCESO</div></header><h2>Solicitud y autorización del titular</h2><p>Por medio del presente, el titular solicita la recuperación de acceso a su cuenta dentro del entorno de demostración Banco Aurora y autoriza la invalidación de las sesiones activas y la renovación de sus factores de acceso.</p><div class="field"><div class="label">Titular</div><div class="value">'+escape(request.holder||request.legal_name||'')+'</div></div><div class="field"><div class="label">Correo registrado</div><div class="value">'+escape(request.email||request.contact_email||'')+'</div></div><div class="field"><div class="label">Cuenta</div><div class="value">'+escape(request.account_masked||'••••')+'</div></div><div class="field"><div class="label">Motivo de recuperación</div><div class="value">'+escape(request.reason)+'</div></div><div class="field"><div class="label">Fecha de solicitud</div><div class="value">'+escape(date)+'</div></div><div class="notice"><b>Importante:</b> La contraseña nueva será elegida por el titular en el portal seguro mediante un código temporal de un solo uso. No escriba contraseñas, NIP, Clave Polar ni códigos de autenticador en este oficio. El código temporal se entrega por separado al titular y vence en 20 minutos.</div><p>El titular declara que los datos anteriores corresponden a su solicitud y que comprende que la recuperación invalidará las sesiones anteriores y requerirá activar nuevamente los mecanismos de seguridad.</p><div class="signatures"><div class="sign">Firma del titular</div><div class="sign">Nombre y firma del operador de sucursal</div></div><p class="foot">Banco Aurora · Entorno cerrado de operaciones simuladas · Este oficio no es un documento bancario oficial.</p></body></html>');
+ w.document.close();w.focus();setTimeout(()=>w.print(),300);
+}
+async function getRecoveryOcr(){
+ if(!window.Tesseract)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';s.onload=resolve;s.onerror=()=>reject(Error('No se pudo cargar OCR; captura el folio manualmente.'));document.head.appendChild(s);});
+ if(!recoveryOcrWorker)recoveryOcrWorker=await window.Tesseract.createWorker('spa');
+ return recoveryOcrWorker;
+}
+async function renderActiveRecovery(request){
+ activeRecovery=request;currentEvidenceFile=null;
+ const root=$('#accessRecoveryCurrent');if(!root)return;
+ const canUpload=request.status==='pending_evidence',canApprove=request.status==='pending_approval';
+ root.innerHTML='<article class="panel"><div class="flex justify-between gap-2 flex-wrap"><div><span class="eyebrow dark">TRÁMITE DE RECUPERACIÓN</span><h3>'+escape(request.folio)+'</h3><p>'+escape(request.holder||request.legal_name||'')+' · '+escape(request.account_masked||'')+'</p></div><span class="status-pill">'+escape(request.status)+'</span></div><p class="small-muted mt-2">'+escape(request.reason)+'</p><div class="flex flex-wrap gap-2 mt-3"><button type="button" class="subtle" id="recoveryPrintOffice">Imprimir oficio para firma</button>'+(request.evidence_uploaded_at?'<button type="button" class="subtle" id="recoveryViewEvidence">Ver respaldo firmado</button>':'')+'</div>'+
+ (canUpload?'<form id="recoveryEvidenceForm" class="mt-4"><label>Fotografía o PDF del oficio firmado<input class="input mt-1" id="recoveryEvidenceFile" type="file" accept="image/jpeg,image/png,application/pdf" capture="environment" required></label><p id="recoveryOcrStatus" class="small-muted mt-1">El OCR verificará el folio localmente; el archivo se guardará como respaldo restringido.</p><label>Folio reconocido<input class="input mt-1" id="recoveryEvidenceFolio" value="'+escape(request.folio)+'" required></label><button class="primary mt-2" type="submit">Guardar respaldo firmado</button></form>':'')+
+ (canApprove?'<form id="recoveryApproveForm" class="mt-4"><label>Código del autenticador de sucursal<input class="input mt-1" name="code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required></label><button class="primary mt-2" type="submit">Autorizar y emitir código temporal</button></form>':'')+
+ (request.status==='approved'?'<p class="small-muted mt-3">Código temporal emitido. Por seguridad no puede volver a mostrarse. El cliente debe utilizarlo antes de su vencimiento.</p>':'')+
+ (request.status==='completed'?'<p class="small-muted mt-3">Acceso restablecido. Las sesiones anteriores quedaron invalidadas.</p>':'')+
+ '<div id="recoveryTokenOutput" class="mt-3"></div></article>';
+ $('#recoveryPrintOffice')?.addEventListener('click',()=>printRecoveryOffice(request));
+ $('#recoveryViewEvidence')?.addEventListener('click',()=>window.open('/api/staff/access-recovery/'+encodeURIComponent(request.id)+'/evidence','_blank','noopener'));
+ $('#recoveryEvidenceFile')?.addEventListener('change',async e=>{
+  const file=e.target.files?.[0];currentEvidenceFile=file||null;if(!file)return;
+  const status=$('#recoveryOcrStatus');status.textContent='Leyendo folio localmente…';
+  try{const worker=await getRecoveryOcr(),result=await worker.recognize(file),raw=String(result.data?.text||'').toUpperCase(),compact=raw.replace(/[^A-Z0-9]/g,''),key=String(request.folio).toUpperCase().replace(/[^A-Z0-9]/g,'');if(compact.includes(key)){$('#recoveryEvidenceFolio').value=request.folio;status.textContent='Folio reconocido. Confirma que el oficio esté firmado y legible.';}else status.textContent='No se reconoció el folio automáticamente. Corrige el campo manualmente después de revisar el oficio.';}
+  catch(e){status.textContent='OCR no disponible. Puedes capturar el folio manualmente.';}
+ });
+ $('#recoveryEvidenceForm')?.addEventListener('submit',uploadRecoveryEvidence);
+ $('#recoveryApproveForm')?.addEventListener('submit',approveRecovery);
+}
+async function uploadRecoveryEvidence(event){
+ event.preventDefault();const file=currentEvidenceFile,folio=$('#recoveryEvidenceFolio').value.trim();
+ if(!file||!['image/jpeg','image/png','application/pdf'].includes(file.type)||file.size>2097152){notify('Selecciona una foto JPEG/PNG o PDF de máximo 2 MiB.');return;}
+ if(folio!==activeRecovery.folio){notify('El folio leído debe coincidir con el folio del trámite.');return;}
+ const button=event.currentTarget.querySelector('button');button.disabled=true;
+ try{const r=await fetch('/api/staff/access-recovery/'+encodeURIComponent(activeRecovery.id)+'/evidence',{method:'POST',credentials:'same-origin',headers:{'Content-Type':file.type},body:file});let data={};try{data=await r.json();}catch{}if(!r.ok)throw Error(data.error||'No se pudo guardar el respaldo.');notify('Oficio firmado guardado como respaldo.');await openRecoveryRequest(activeRecovery.id);loadAccessRecoveryRequests();}
+ catch(e){notify(e.message);}finally{button.disabled=false;}
+}
+async function approveRecovery(event){
+ event.preventDefault();const form=event.currentTarget,code=new FormData(form).get('code'),button=form.querySelector('button');button.disabled=true;
+ try{const result=await api('/staff/access-recovery/'+encodeURIComponent(activeRecovery.id)+'/approve',{method:'POST',body:JSON.stringify({code})});const output=$('#recoveryTokenOutput');output.innerHTML='<div class="notice"><b>Código temporal de un solo uso</b><code class="block break-all mt-2">'+escape(result.resetToken)+'</code><p class="small-muted mt-2">Entrégalo personalmente al titular. Vence en 20 minutos. No lo escribas en el oficio ni lo guardes en la evidencia.</p><button type="button" class="subtle mt-2" id="copyRecoveryToken">Copiar código</button><a class="subtle mt-2 inline-block" target="_blank" rel="noopener" href="/recover?token='+encodeURIComponent(result.resetToken)+'">Abrir portal de recuperación</a></div>';$('#copyRecoveryToken').onclick=()=>navigator.clipboard?.writeText(result.resetToken).then(()=>notify('Código copiado.'));notify('Recuperación autorizada. Entrega el código temporal al titular.');form.remove();loadAccessRecoveryRequests();}
+ catch(e){notify(e.message);}finally{button.disabled=false;}
+}
+async function openRecoveryRequest(id){try{const request=await api('/staff/access-recovery/'+encodeURIComponent(id));await renderActiveRecovery(request);}catch(e){notify(e.message);}}
+async function loadAccessRecoveryRequests(){
+ const root=$('#accessRecoveryList');if(!root)return;
+ try{const rows=await api('/staff/access-recovery');root.innerHTML='<h4 class="mt-3">Historial de solicitudes</h4>'+(rows.length?rows.map(x=>'<div class="flex flex-wrap justify-between items-center gap-2 border-b py-2"><div><b>'+escape(x.folio)+'</b><p class="small-muted">'+escape(x.legal_name)+' · '+escape(x.account_masked)+' · '+escape(x.status)+'</p></div><button type="button" class="subtle" data-recovery-open="'+escape(x.id)+'">Abrir trámite</button></div>').join(''):'<p class="small-muted">No hay solicitudes registradas.</p>');root.querySelectorAll('[data-recovery-open]').forEach(btn=>btn.onclick=()=>openRecoveryRequest(btn.dataset.recoveryOpen));}
+ catch(e){root.textContent=e.message;}
 }
 function printAccountCard(card){
  const w=window.open('','_blank');if(!w){notify('Permite las ventanas emergentes para imprimir el tarjetón.');return;}
