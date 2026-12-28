@@ -71,6 +71,8 @@ async function renderActiveRecovery(request){
  (canApprove?'<form id="recoveryApproveForm" class="mt-4"><label>Código del autenticador de sucursal<input class="input mt-1" name="code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required></label><button class="primary mt-2" type="submit">Autorizar y emitir código temporal</button></form>':'')+
  (request.status==='approved'?'<p class="small-muted mt-3">Código temporal emitido. Por seguridad no puede volver a mostrarse. El cliente debe utilizarlo antes de su vencimiento.</p>':'')+
  (request.status==='completed'?'<p class="small-muted mt-3">Acceso restablecido. Las sesiones anteriores quedaron invalidadas.</p>':'')+
+ (request.status==='rejected'?'<p class="small-muted mt-3">Solicitud rechazada: '+escape(request.rejection_reason||'')+'</p>':'')+
+ ((canUpload||canApprove)?'<button type="button" class="danger mt-3" id="recoveryReject">Rechazar solicitud</button>':'')+
  '<div id="recoveryTokenOutput" class="mt-3"></div></article>';
  $('#recoveryPrintOffice')?.addEventListener('click',()=>printRecoveryOffice(request));
  $('#recoveryViewEvidence')?.addEventListener('click',()=>window.open('/api/staff/access-recovery/'+encodeURIComponent(request.id)+'/evidence','_blank','noopener'));
@@ -81,6 +83,7 @@ async function renderActiveRecovery(request){
   catch(e){status.textContent='OCR no disponible. Puedes capturar el folio manualmente.';}
  });
  $('#recoveryEvidenceForm')?.addEventListener('submit',uploadRecoveryEvidence);
+ $('#recoveryReject')?.addEventListener('click',async()=>{const reason=prompt('Motivo del rechazo (mínimo 8 caracteres):');if(!reason||reason.trim().length<8)return;try{await api('/staff/access-recovery/'+encodeURIComponent(request.id)+'/reject',{method:'POST',body:JSON.stringify({reason})});notify('Solicitud rechazada.');await openRecoveryRequest(request.id);loadAccessRecoveryRequests();}catch(e){notify(e.message);}});
  $('#recoveryApproveForm')?.addEventListener('submit',approveRecovery);
 }
 async function uploadRecoveryEvidence(event){
