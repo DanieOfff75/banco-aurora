@@ -33,7 +33,7 @@ test('new account issuance saves immutable identity snapshot and SHA-256',async(
    assert.equal(doc.account.branchNumber,account.branch_account_no);
    assert.equal(doc.account.interbank,account.interbank_demo_id);
    assert.equal(doc.card.product,'base');
-   assert.equal(doc.sections.reduce((a,s)=>a+s.clauses.length,0),28);
+   assert.equal(doc.sections.reduce((a,s)=>a+s.clauses.length,0),29);
    assert.match(params[6],/^[a-f0-9]{64}$/);
    assert.equal(crypto.createHash('sha256').update(JSON.stringify(doc)).digest('hex').length,64);
    inserted={id:'123e4567-e89b-42d3-a456-426614174002',folio:params[2],issued_at:new Date().toISOString()};
