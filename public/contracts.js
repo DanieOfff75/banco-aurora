@@ -18,11 +18,11 @@ function documentHtml(d){
  '. Esta carátula forma parte integral del presente convenio de simulación.</p></div>'+
  '<dl class="aurora-contract-grid">'+
  detail('Nombre o razón social',h.name)+detail('Tipo de titular',h.kind==='business'?'Persona moral':'Persona física')+
- detail('Correo de registro',h.email)+detail('RFC declarado',h.taxId||'No proporcionado')+detail('Tipo de cuenta',kind(a.kind))+
+ detail('Correo de registro',h.email)+detail('RFC declarado',h.taxId||'No proporcionado')+detail('Número permanente de cliente',h.customerNo||'Pendiente')+detail('Tipo de cuenta',kind(a.kind))+
  detail('Cuenta de ventanilla',a.branchNumber)+detail('Cuenta interna',a.number)+
  detail('Interbancario de prueba',a.interbank)+detail('Código de sucursal',a.route)+
  detail('Identificador institucional ficticio',a.bic)+detail('Moneda de referencia',a.currency)+
- detail('Tarjeta de débito opcional',doc.card?.requested?'Solicitada · '+doc.card.product:'No solicitada')+detail('Tarjetón informativo',credential.requested?'Solicitado · '+credential.reference:'No solicitado')+
+ detail('Tarjeta de débito opcional',doc.card?.requested?'Solicitada · '+doc.card.product:'No solicitada')+detail('Tarjetón informativo',credential.requested?'Solicitado · EAN-13 '+h.customerNo:'No solicitado')+
  detail('Fecha de expedición',date(d.issuedAt))+'</dl>'+
  '<div class="contract-important"><strong>Advertencia importante</strong><p>Banco Aurora es un simulador. No recibe depósitos reales, no emite instrumentos válidos en redes bancarias y no tiene supervisión de autoridades financieras. Este contrato no sirve como documento bancario oficial.</p></div>'+
  '<h2 class="contract-terms-title">Cláusulas generales</h2>'+
