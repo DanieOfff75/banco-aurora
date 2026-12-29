@@ -27,6 +27,7 @@ migrations=(
   sql/015_score_scale_0_10.sql
   sql/016_customer_portal_notifications_terms.sql
   sql/017_account_closure_workflow.sql
+  sql/018_vip_120_msi.sql
   sql/20261227_access_recovery_requests.sql
 )
 
