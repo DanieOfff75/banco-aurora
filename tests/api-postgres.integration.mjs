@@ -132,6 +132,28 @@ test('branch staff can read the complete customer dossier',async()=>{
   assert.ok(Array.isArray(history.data[key]),'missing dossier section '+key);
 });
 
+test('account closure requires a signed notice and disables pending merchant links',async()=>{
+ const requested=await call('/api/staff/accounts/'+accountIds[1]+'/closure',{token:staffToken,method:'POST',body:{code:totp(staffSecret)}});
+ assert.equal(requested.status,201);assert.equal(requested.data.status,'pending_signature');
+ assert.equal(requested.data.document.customer.number,customerNo);assert.equal(requested.data.document.noticeDays,7);
+ const list=await call('/api/closures');assert.equal(list.status,200);assert.equal(list.data.length,1);
+ const detail=await call('/api/closures/'+requested.data.id);assert.equal(detail.status,200);
+ const signed=await call('/api/closures/'+requested.data.id+'/sign',{method:'POST',body:{accept:true,code:totp(clientSecret)}});
+ assert.equal(signed.status,200);assert.equal(signed.data.already,false);
+ assert.ok(new Date(signed.data.effectiveAt).getTime()>Date.now()+6*24*60*60*1000);
+ await db.query("UPDATE account_closure_requests SET effective_at=now()-interval '1 minute' WHERE id=$1",[requested.data.id]);
+ const cronResponse=await fetch(base+'/api/cron/account-closures',{headers:{authorization:'Bearer '+process.env.CRON_SECRET}});
+ const cron=await cronResponse.json();
+ assert.equal(cronResponse.status,200);assert.equal(cron.closed,1);assert.equal(cron.blocked,0);
+ const account=(await db.query('SELECT status FROM accounts WHERE id=$1',[accountIds[1]])).rows[0];
+ const merchant=(await db.query('SELECT status FROM merchant_links WHERE id=$1',[merchantLinkId])).rows[0];
+ const pending=(await db.query('SELECT state FROM payment_intents WHERE id=$1',[pendingIntentId])).rows[0];
+ const request=(await db.query('SELECT status FROM account_closure_requests WHERE id=$1',[requested.data.id])).rows[0];
+ assert.equal(account.status,'closed');assert.equal(merchant.status,'disabled');assert.equal(pending.state,'cancelled');assert.equal(request.status,'completed');
+ const customer=(await db.query('SELECT customer_no FROM customers WHERE id=$1',[customerId])).rows[0];
+ assert.equal(customer.customer_no,customerNo);
+});
+
 test('branch deposit requires an explicit owned account and is idempotent',async()=>{
  const missing=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{customerNo,amount:'25.00',key:'ci-missing-account-001'}});
  assert.equal(missing.status,404);
