@@ -93,7 +93,7 @@ function guardPassword(req,res,next){
  // Express exposes the full mounted path here (for example /api/contracts).
  // Normalize it before applying the mandatory-contract gate so customers can
  // always reach profile, notifications, and contract acceptance while pending.
- const pathName=(req.path||'').replace(/^\\/api(?=\\/|$)/,'')||'/';
+ const pathName=(req.path||'').replace(/^\/api(?=\/|$)/,'')||'/';
  const termsExempt=['/contracts','/profile','/notifications','/password','/polar/status','/polar/enroll','/polar/recover','/me','/logout'];
  if(req.user.role!=='client'||termsExempt.some(p=>pathName===p||pathName.startsWith(p+'/'))||(pathName==='/closures'&&req.method==='GET')||(pathName.startsWith('/closures/')&&req.method==='GET'))return next();
  pool.query(`SELECT EXISTS(SELECT 1 FROM accounts a WHERE a.customer_id=$1 AND a.status='active'
