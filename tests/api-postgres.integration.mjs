@@ -33,6 +33,7 @@ before(async()=>{
  const staffEmail='ci-staff-'+randomUUID()+'@example.test';
  clientSecret=randomBytes(20).toString('hex');
  staffSecret=randomBytes(20).toString('hex');
+ clientPassword='Aurora-CI-Password-'+randomUUID()+'!';
 
  const customer=(await db.query("INSERT INTO customers(kind,legal_name,tax_id,contact_email) VALUES('personal',$1,$2,$3) RETURNING id,customer_no",
   ['Aurora API CI '+randomUUID(),'CI-'+randomUUID().slice(0,8).toUpperCase(),email])).rows[0];
