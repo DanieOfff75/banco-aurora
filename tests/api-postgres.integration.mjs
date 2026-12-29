@@ -106,6 +106,9 @@ test('client can reach profile and mandatory contract screens before accepting t
  const profile=await call('/api/profile');assert.equal(profile.status,200);assert.equal(profile.data.customer_no,customerNo);
  const contracts=await call('/api/contracts');assert.equal(contracts.status,200);assert.equal(contracts.data.length,2);
  assert.ok(contracts.data.every(x=>x.version==='AURORA-SIM-2026.3'));
+ const contractDetail=await call('/api/contracts/'+contracts.data[0].id);
+ assert.equal(contractDetail.status,200);assert.equal(contractDetail.data.document.holder.customerNo,customerNo);
+ assert.equal(contractDetail.data.document.sections.reduce((n,s)=>n+s.clauses.length,0),36);
  const notifications=await call('/api/notifications');assert.equal(notifications.status,200);
  assert.ok(notifications.data.some(x=>x.notification_type==='contract'&&x.required===true));
  const gated=await call('/api/accounts');assert.equal(gated.status,428);
