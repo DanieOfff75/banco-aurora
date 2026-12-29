@@ -92,6 +92,8 @@ test('Jaguar merchant API creates, renews and protects payment intents',async()=
  assert.equal(mismatch.status,409);
  const status=await callMerchant('/api/merchant/intents/'+merchantIntentId);
  assert.equal(status.status,200);assert.equal(status.data.state,'authorized');assert.equal(status.data.amount,'25.00');
+ const pending=await callMerchant('/api/merchant/intents',{method:'POST',body:{externalChargeRef:merchantRef+'-pending',amount:'5.00'}});
+ assert.equal(pending.status,200);assert.equal(pending.data.state,'created');pendingIntentId=pending.data.intentId;
 });
 
 test('health endpoint connects to the isolated PostgreSQL database',async()=>{
