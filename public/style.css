@@ -485,3 +485,6 @@ html[data-theme="light"] .aurora-contract-item small{color:#5f737a}
 .closure-document{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--surface,#f4f7f7);font-size:10px;line-height:1.6}
 .closure-document summary{cursor:pointer;font-weight:800;color:var(--ink)}
 .closure-document p{font-size:10px;color:var(--muted);margin:8px 0}
+
+
+.credit-vip-note{padding:12px 14px;border:1px solid rgba(194,157,89,.38);border-left:3px solid #c49a53;border-radius:10px;background:rgba(194,157,89,.08);color:var(--ink);font-size:12px;line-height:1.55}
