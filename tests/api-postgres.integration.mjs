@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash,randomBytes,randomUUID,createHmac} from 'node:crypto';
 
 process.env.VERCEL='1';
+process.env.CRON_SECRET=randomBytes(32).toString('hex');
 const {Pool}=await import('pg');
 const db=new Pool({connectionString:process.env.DATABASE_URL});
 const {default:app}=await import('../server.js');
@@ -19,7 +20,7 @@ async function makeSession(userId){
  await db.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 hour')",[userId,hash]);
  return token;
 }
-let server,base,clientToken,staffToken,customerNo,customerId,accountIds=[],clientSecret,cardNumber,merchantToken,merchantRef,merchantIntentId;
+let server,base,clientToken,staffToken,customerNo,customerId,accountIds=[],clientSecret,staffSecret,cardNumber,merchantToken,merchantRef,merchantIntentId,merchantLinkId,pendingIntentId;
 let depositKey;
 
 before(async()=>{
@@ -30,7 +31,7 @@ before(async()=>{
  const email='ci-'+randomUUID()+'@example.test';
  const staffEmail='ci-staff-'+randomUUID()+'@example.test';
  clientSecret=randomBytes(20).toString('hex');
- const staffSecret=randomBytes(20).toString('hex');
+ staffSecret=randomBytes(20).toString('hex');
 
  const customer=(await db.query("INSERT INTO customers(kind,legal_name,tax_id,contact_email) VALUES('personal',$1,$2,$3) RETURNING id,customer_no",
   ['Aurora API CI '+randomUUID(),'CI-'+randomUUID().slice(0,8).toUpperCase(),email])).rows[0];
@@ -51,8 +52,8 @@ before(async()=>{
  await db.query("INSERT INTO virtual_cards(account_id,card_number,expires_month,expires_year,product_code,card_type) VALUES($1,$2,12,2035,'base','debit')",[accountIds[0],cardNumber]);
  merchantToken=randomBytes(32).toString('hex');
  merchantRef='CI-ITHLA-'+randomUUID();
- await db.query("INSERT INTO merchant_links(merchant_key,display_name,destination_account_id,status,api_key_hash) VALUES($1,'Aurora Jaguar CI', $2,'active',$3)",
-  ['ITHLA-CI-'+randomUUID(),accountIds[1],createHash('sha256').update(merchantToken).digest('hex')]);
+ merchantLinkId=(await db.query("INSERT INTO merchant_links(merchant_key,display_name,destination_account_id,status,api_key_hash) VALUES($1,'Aurora Jaguar CI', $2,'active',$3) RETURNING id",
+  ['ITHLA-CI-'+randomUUID(),accountIds[1],createHash('sha256').update(merchantToken).digest('hex')])).rows[0].id;
 });
 
 after(async()=>{
