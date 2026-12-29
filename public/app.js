@@ -175,7 +175,7 @@ async function refreshCustomer(){
 }
 function renderCustomerProfile(profile){
  $('#profileCustomerNo').textContent=profile.customer_no||'—';
- const score=Math.max(0,Math.min(10,Number(profile.score||5)));$('#profileScore').textContent=score.toFixed(2)+' / 10.00';$('#profileScoreBar').style.width=(score*10)+'%';$('#profileScoreCaption').textContent=score>=9.6?'Nivel destacado':score>=9?'Perfil sólido':score>=8?'Buen comportamiento':score>=7?'Comportamiento estable':score>=6?'En desarrollo':'Score inicial';
+ const score=Math.max(0,Math.min(10,Number(profile.score||5)));$('#profileScore').textContent=score.toFixed(2)+' / 10.00';$('#profileScoreBar').style.width=(score*10)+'%';$('#profileScoreCaption').textContent=score>=9.6?'VIP Aurora':score>=9?'Perfil sólido':score>=8?'Buen comportamiento':score>=7?'Comportamiento estable':score>=6?'En desarrollo':'Score inicial';
  $('#profileKind').textContent=profile.kind==='business'?'Persona moral':'Persona física';
  $('#profileEmailForm').elements.email.value=profile.email||'';
 }
