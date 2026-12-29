@@ -8,7 +8,7 @@ test('new customer starts at 5.00 on Aurora score scale',()=>{
 
 test('Aurora score is capped at 10.00',()=>{
   const createdAt=new Date(Date.now()-3650*86400000).toISOString();
-  assert.equal(scoreFor({createdAt,balanceCents:'2750000',operations:100}),'10.00');
+  assert.equal(scoreFor({createdAt,balanceCents:'2750000',operations:100,onTimePayments:20}),'10.00');
 });
 
 test('Aurora score never falls below 5.00 from the base model',()=>{
