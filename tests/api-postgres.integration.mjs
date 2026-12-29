@@ -159,6 +159,15 @@ test('credit applications enforce VIP 120 MSI and notify approved offers',async(
  assert.equal(schedule.rows[0].count,120);assert.equal(schedule.rows[0].months,120);assert.equal(schedule.rows[0].rate,0);
  const vipNotice=await db.query("SELECT title,body FROM customer_notifications WHERE customer_id=$1 AND notification_type='credit_offer'",[vipCustomer.id]);
  assert.match(vipNotice.rows[0].title,/120 MSI/);
+ const lowCustomer=(await db.query("INSERT INTO customers(kind,legal_name,contact_email) VALUES('personal','Aurora CI Near-VIP','ci-near-vip-'+replace(gen_random_uuid()::text,'-','')||'@example.test') RETURNING id")).rows[0];
+ const lowAccount=(await db.query("INSERT INTO accounts(customer_id,account_no,kind) VALUES($1,$2,'checking') RETURNING id",[lowCustomer.id,'CI-NEAR-VIP-'+randomUUID()])).rows[0];
+ const lowApp=(await db.query(`INSERT INTO credit_applications(account_id,customer_id,requested_cents,term_months,customer_type,score_at_application,
+  monthly_income_cents,monthly_expenses_cents,existing_debt_payment_cents,employment_type,employment_months,credit_purpose,status)
+  VALUES($1,$2,12000000,120,'personal',9.59,100000000,10000000,0,'salaried',60,'Prueba de rechazo bajo umbral VIP','pending') RETURNING id`,[lowAccount.id,lowCustomer.id])).rows[0];
+ const nearVip=await call('/api/staff/credit/'+lowApp.id+'/underwrite',{token:staffToken,method:'POST',body:{
+  decision:'approved',note:'No alcanza el umbral VIP requerido',annualRateBps:0,code:totp(staffSecret)
+ }});
+ assert.equal(nearVip.status,422);
 });
 
 test('branch can broadcast a maintenance notification with TOTP',async()=>{
