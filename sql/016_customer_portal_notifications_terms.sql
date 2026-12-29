@@ -8,6 +8,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS account_contracts_account_version_uidx
   ON public.account_contracts(account_id,version);
 CREATE INDEX IF NOT EXISTS account_contracts_pending_customer_idx
   ON public.account_contracts(customer_id,version,accepted_at);
+ALTER TABLE public.account_contracts
+  DROP CONSTRAINT IF EXISTS account_contracts_acceptance_method_check;
+ALTER TABLE public.account_contracts
+  ADD CONSTRAINT account_contracts_acceptance_method_check
+  CHECK (acceptance_method IS NULL OR acceptance_method IN ('client_totp','client_polar'));
 
 CREATE TABLE IF NOT EXISTS public.customer_notifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
