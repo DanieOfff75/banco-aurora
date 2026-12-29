@@ -159,8 +159,8 @@ async function refreshCustomer(){
   renderCustomerProfile(profile);renderCustomerNotifications(notifications);
   const pending=contracts.find(x=>x.version==='AURORA-SIM-2026.3'&&!x.accepted_at);
   const first=notifications.find(x=>!x.read_at);
-  if(first)openNotification(first,pending);
-  else if(pending)openNotification({id:'terms-'+pending.id,notification_type:'contract',title:'Firma requerida: contrato actualizado',body:'Debes revisar y aceptar la versión vigente del contrato antes de realizar operaciones.',severity:'warning',required:true,created_at:pending.issued_at},pending);
+  if(pending){openNotification(first?.notification_type==='contract'?first:{id:'terms-'+pending.id,notification_type:'contract',title:'Firma requerida: contrato actualizado',body:'Debes revisar y aceptar la versión vigente del contrato antes de realizar operaciones.',severity:'warning',required:true,created_at:pending.issued_at},pending);return;}
+  if(first)openNotification(first,null);
   const [accounts,ops]=await Promise.all([api('/accounts'),api('/operations')]);
   refreshCards();refreshCreditCardStatements();refreshPolarStatus();refreshClientCreditApplications();refreshCreditAgreements();refreshCreditCardApplications();refreshDisputes();refreshDisputeEligible();refreshPaymentAgreements();
   customerAccounts=accounts;showCustomerSection('accounts');
