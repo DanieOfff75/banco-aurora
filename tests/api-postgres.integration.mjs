@@ -67,7 +67,7 @@ test('health endpoint connects to the isolated PostgreSQL database',async()=>{
 
 test('client can reach profile and mandatory contract screens before accepting terms',async()=>{
  const me=await call('/api/me');assert.equal(me.status,200);assert.equal(me.data.role,'client');
- const profile=await call('/api/profile');assert.equal(profile.status,200);assert.equal(profile.data.customerNo,customerNo);
+ const profile=await call('/api/profile');assert.equal(profile.status,200);assert.equal(profile.data.customer_no,customerNo);
  const contracts=await call('/api/contracts');assert.equal(contracts.status,200);assert.equal(contracts.data.length,2);
  assert.ok(contracts.data.every(x=>x.version==='AURORA-SIM-2026.3'));
  const notifications=await call('/api/notifications');assert.equal(notifications.status,200);
