@@ -492,17 +492,47 @@ $('#staffPaymentAgreementsReload').onclick=refreshStaffPaymentAgreements;
 $('#staffIvrReload').onclick=refreshStaffIvrCalls;
 $('#customerForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;try{const r=await api('/staff/customers',{method:'POST',body:JSON.stringify(formObject(form))});const box=$('#newCredentials');box.hidden=false;box.innerHTML=`<strong>Cuenta creada: ${escape(r.account)}</strong><p><strong>No. de cliente: ${escape(r.customerNo||'—')}</strong></p><p>Contrato expedido: <strong>${escape(r.contract?.folio||'—')}</strong></p>${r.credentialsIssued?`<p>Entregar las credenciales solamente a su titular. Esta información se muestra una sola vez.</p><code>Usuario: ${escape(r.email)}</code><code>Contraseña temporal: ${escape(r.temporaryPassword)}</code><p class="small-muted">Escanea este QR con tu aplicación de autenticación:</p><img class="authenticator-qr" alt="QR de configuración TOTP" src="${escape(r.totpQrDataUrl)}"><code>Semilla de respaldo: ${escape(r.totpSecret)}</code>`:'<p>Cliente existente: se conservó su número de cliente y su acceso actual. No se generaron credenciales nuevas.</p>'}<button type="button" class="primary" id="newContractOpen">📜 Consultar contrato y guardar PDF</button>${r.accountCredential?.requested?'<button type="button" class="subtle" id="newAccountCardOpen">▥ Imprimir tarjetón informativo</button>':''}`;$('#newContractOpen').onclick=()=>contractUI.open(r.contract.id).catch(e=>notify(e.message));if(r.accountCredential?.requested)$('#newAccountCardOpen').onclick=()=>{switchStaffSection('identification');openAccountCard(r.accountCredential.accountId,'accountCardResult');};form.reset();adjustSignupProducts();notify(r.credentialsIssued?(r.card?'Cuenta y tarjeta '+r.card.productCode+' registradas':'Cuenta abierta sin tarjeta'):'Nueva cuenta vinculada al cliente existente');await refreshStaff();}catch(ex){notify(ex.message);}finally{btn.disabled=false;}};
 async function resolveCustomerNumber(value){const raw=String(value||'').trim().replace(/\s/g,'');if(/^\d{13}$/.test(raw)){if(ean13Value(raw.slice(0,12))!==raw)throw Error('El dígito de control EAN-13 no coincide.');return raw.slice(0,12);}if(/^\d{12}$/.test(raw))return raw;throw Error('Escanea un EAN-13 válido o captura los 12 dígitos del cliente.');}
+async function resolveCustomerNumber(value){
+ const raw=String(value||'').trim().replace(/\s/g,'');
+ if(/^\d{13}$/.test(raw)){
+  if(ean13Value(raw.slice(0,12))!==raw)throw Error('El dígito de control EAN-13 no coincide.');
+  return raw.slice(0,12);
+ }
+ if(/^\d{12}$/.test(raw))return raw;
+ throw Error('Escanea un EAN-13 válido o captura los 12 dígitos del cliente.');
+}
 async function loadDepositCustomer(){
  const input=$('#depositCustomerNo'),button=$('#depositCustomerLookup'),select=$('#depositAccountId'),picker=$('#depositAccountPicker'),hint=$('#depositAccountHint');
  button.disabled=true;hint.textContent='Consultando expediente y cuentas activas…';
  try{
-  const customerNo=await resolveCustomerNumber(input.value),data=await api('/staff/customers/'+encodeURIComponent(customerNo)+'/history');
+  const customerNo=await resolveCustomerNumber(input.value);
+  const data=await api('/staff/customers/'+encodeURIComponent(customerNo)+'/history');
   const active=data.accounts.filter(a=>a.status==='active');
   if(!active.length)throw Error('El cliente no tiene cuentas activas donde recibir depósitos.');
-  input.value=customerNo;select.innerHTML='<option value="">Selecciona la cuenta destino</option>'+active.map(a=>'<option value="'+escape(a.id)+'">'+escape(a.branch_account_no)+' · '+escape(a.kind)+' · 
-
-
-
+  input.value=customerNo;
+  select.innerHTML='<option value="">Selecciona la cuenta destino</option>'+active.map(a=>'<option value="'+escape(a.id)+'">'+escape(a.branch_account_no)+' · '+escape(a.kind)+' · $'+escape(a.balance)+'</option>').join('');
+  picker.hidden=false;select.required=true;
+  if(active.length===1)select.value=active[0].id;
+  hint.textContent=active.length===1?'Se encontró una cuenta activa. Confirma que sea la cuenta solicitada.':'Se encontraron '+active.length+' cuentas activas. Es obligatorio elegir la cuenta destino antes de depositar.';
+  if(active.length>1)select.focus();
+ }catch(ex){
+  picker.hidden=true;select.innerHTML='';hint.textContent=ex.message;throw ex;
+ }finally{button.disabled=false;}
+}
+$('#depositCustomerLookup').onclick=()=>loadDepositCustomer().catch(e=>notify(e.message));
+$('#depositCustomerNo').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();loadDepositCustomer().catch(x=>notify(x.message));}});
+$('#depositForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button[type="submit"]');
+ if(!$('#depositAccountId').value){notify('Consulta el cliente y selecciona la cuenta destino.');return;}
+ btn.disabled=true;
+ try{
+  const r=await api('/staff/deposit',{method:'POST',body:JSON.stringify({...formObject(form),key:key()})});
+  form.reset();$('#depositAccountPicker').hidden=true;$('#depositAccountId').required=false;
+  $('#depositAccountHint').textContent='Consulta nuevamente el expediente para otro depósito.';
+  await refreshStaff();
+  await showReceipt(r.reference,r.institutionalCashDeposit?'Depósito institucional ITHLA confirmado':'Depósito exitoso');
+ }catch(ex){notify(ex.message);}finally{btn.disabled=false;}
+};
 async function refreshCheckout(){
  const id=location.pathname.split('/')[2];
  $('#checkoutResult').textContent='';
