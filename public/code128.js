@@ -13,7 +13,9 @@ const escape=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&l
 export function code128Svg(value,{height=48,moduleWidth=1.5,quiet=10}={}){
  const text=String(value??'').trim();
  if(!text||text.length>80||! /^[\x20-\x7e]+$/.test(text))throw new Error('Referencia no válida para código de barras');
- const values=[104,...Array.from(text,char=>char.charCodeAt(0)-32)];
+ const numericC=/^\\d{2,80}$/.test(text)&&text.length%2===0;
+ const data=numericC?Array.from({length:text.length/2},(_,i)=>Number(text.slice(i*2,i*2+2))):Array.from(text,char=>char.charCodeAt(0)-32);
+ const values=[numericC?105:104,...data];
  const checksum=values.reduce((sum,item,index)=>sum+item*(index||1),0)%103;
  const patterns=[...values,checksum,106].map(index=>PATTERNS[index]);
  const modules=patterns.reduce((sum,pattern)=>sum+[...pattern].reduce((n,digit)=>n+Number(digit),0),quiet*2);
