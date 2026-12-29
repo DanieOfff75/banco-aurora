@@ -342,7 +342,15 @@ $('#profilePasswordForm').onsubmit=async e=>{
 };
 $('#openProfileSecurity').onclick=()=>showCustomerSection('security');
 $('#reloadNotifications').onclick=refreshCustomerNotifications;
-async function refreshStaff(){try{const [me,accounts]=await Promise.all([api('/me'),api('/accounts')]);currentRole=me.role;$('#staffAccounts').innerHTML=accounts.map(a=>`<div class="staff-account"><span><strong>${escape(a.legal_name)}</strong><br>${escape(a.customer_no)} · ${escape(a.account_no)} · ${escape(a.kind)}</span><strong>${escape(a.balance)}</strong></div>`).join('')||'No hay cuentas todavía';const select=$('#staffClosureAccount');if(select)select.innerHTML='<option value="">Selecciona una cuenta activa</option>'+accounts.filter(a=>a.status==='active').map(a=>'<option value="'+escape(a.id)+'">'+escape(a.legal_name)+' · '+escape(a.branch_account_no)+' · 
+async function refreshStaff(){
+ try{
+  const [me,accounts]=await Promise.all([api('/me'),api('/accounts')]);
+  currentRole=me.role;
+  $('#staffAccounts').innerHTML=accounts.map(a=>'<div class="staff-account"><span><strong>'+escape(a.legal_name)+'</strong><br>'+escape(a.customer_no)+' · '+escape(a.account_no)+' · '+escape(a.kind)+'</span><strong>'+escape(a.balance)+'</strong></div>').join('')||'No hay cuentas todavía';
+  const select=$('#staffClosureAccount');
+  if(select)select.innerHTML='<option value="">Selecciona una cuenta activa</option>'+accounts.filter(a=>a.status==='active').map(a=>'<option value="'+escape(a.id)+'">'+escape(a.legal_name)+' · '+escape(a.branch_account_no)+' · saldo '+escape(a.balance)+'</option>').join('');
+ }catch(ex){notify(ex.message);}
+}
 $('#reloadStaff').onclick=refreshStaff;
 $('#accountCardGenerateForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=form.querySelector('button');button.disabled=true;try{const result=await api('/staff/account-card/issue',{method:'POST',body:JSON.stringify(formObject(form))});const card=await api('/staff/account-card/lookup',{method:'POST',body:JSON.stringify({reference:result.reference})});const target=$('#accountCardResult');target.innerHTML=accountCardMarkup(card)+'<p class="small-muted mt-2">Tarjetón emitido para una cuenta existente. El contrato original no se modificó.</p><button type="button" class="primary mt-2" id="accountCardPrint">Imprimir tarjetón</button>';$('#accountCardPrint').onclick=()=>printAccountCard(card);notify('Tarjetón generado correctamente.');}catch(ex){notify(ex.message);}finally{button.disabled=false;}};
 $('#accountCardLookupForm').onsubmit=async e=>{
