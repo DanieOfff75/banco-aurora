@@ -121,6 +121,16 @@ test('client can sign every active-account contract and unlock account access',a
  assert.ok(accounts.data.every(x=>x.customer_no===customerNo));
 });
 
+test('branch can broadcast a maintenance notification with TOTP',async()=>{
+ const sent=await call('/api/staff/notifications',{token:staffToken,method:'POST',body:{
+  type:'maintenance',title:'Mantenimiento programado',body:'El portal tendrá mantenimiento de prueba en el entorno aislado.',severity:'warning',actionPath:'/app',code:totp(staffSecret)
+ }});
+ assert.equal(sent.status,201);assert.equal(sent.data.delivered,1);
+ const inbox=await call('/api/notifications');
+ assert.equal(inbox.status,200);
+ assert.ok(inbox.data.some(x=>x.notification_type==='maintenance'&&x.title==='Mantenimiento programado'));
+});
+
 test('branch staff can read the complete customer dossier',async()=>{
  const history=await call('/api/staff/customers/'+customerNo+'/history',{token:staffToken});
  assert.equal(history.status,200);
