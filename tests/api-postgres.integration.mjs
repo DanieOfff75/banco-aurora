@@ -19,7 +19,7 @@ async function makeSession(userId){
  await db.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 hour')",[userId,hash]);
  return token;
 }
-let server,base,clientToken,staffToken,customerNo,customerId,accountIds=[],clientSecret,cardNumber;
+let server,base,clientToken,staffToken,customerNo,customerId,accountIds=[],clientSecret,cardNumber,merchantToken,merchantRef,merchantIntentId;
 let depositKey;
 
 before(async()=>{
@@ -49,6 +49,10 @@ before(async()=>{
  }
  cardNumber='9999'+String((await db.query("SELECT nextval('public.aurora_branch_account_seq') AS n")).rows[0].n).padStart(12,'0');
  await db.query("INSERT INTO virtual_cards(account_id,card_number,expires_month,expires_year,product_code,card_type) VALUES($1,$2,12,2035,'base','debit')",[accountIds[0],cardNumber]);
+ merchantToken=randomBytes(32).toString('hex');
+ merchantRef='CI-ITHLA-'+randomUUID();
+ await db.query("INSERT INTO merchant_links(merchant_key,display_name,destination_account_id,status,api_key_hash) VALUES($1,'Aurora Jaguar CI', $2,'active',$3)",
+  ['ITHLA-CI-'+randomUUID(),accountIds[1],createHash('sha256').update(merchantToken).digest('hex')]);
 });
 
 after(async()=>{
@@ -61,6 +65,33 @@ async function call(path,{token=clientToken,method='GET',body}={}){
  const data=await response.json().catch(()=>({}));
  return {status:response.status,data};
 }
+
+async function callMerchant(path,{method='GET',body}={}){
+ const response=await fetch(base+path,{method,headers:{authorization:'Bearer '+merchantToken,'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const data=await response.json().catch(()=>({}));
+ return {status:response.status,data};
+}
+
+test('Jaguar merchant API creates, renews and protects payment intents',async()=>{
+ const payload={externalChargeRef:merchantRef,amount:'25.00'};
+ const created=await callMerchant('/api/merchant/intents',{method:'POST',body:payload});
+ assert.equal(created.status,200);assert.equal(created.data.state,'created');
+ assert.equal(created.data.checkoutOrigin,'https://banco-aurora.vercel.app');
+ assert.ok(created.data.checkoutUrl.startsWith(created.data.checkoutOrigin+'/checkout/'));
+ merchantIntentId=created.data.intentId;
+ await db.query("UPDATE payment_intents SET expires_at=now()-interval '1 minute' WHERE id=$1",[merchantIntentId]);
+ const renewed=await callMerchant('/api/merchant/intents',{method:'POST',body:payload});
+ assert.equal(renewed.status,200);assert.equal(renewed.data.intentId,merchantIntentId);assert.equal(renewed.data.state,'created');
+ const expiry=await db.query('SELECT expires_at FROM payment_intents WHERE id=$1',[merchantIntentId]);
+ assert.ok(new Date(expiry.rows[0].expires_at)>new Date());
+ await db.query("UPDATE payment_intents SET state='authorized' WHERE id=$1",[merchantIntentId]);
+ const authorized=await callMerchant('/api/merchant/intents',{method:'POST',body:payload});
+ assert.equal(authorized.status,200);assert.equal(authorized.data.state,'authorized');
+ const mismatch=await callMerchant('/api/merchant/intents',{method:'POST',body:{externalChargeRef:merchantRef,amount:'26.00'}});
+ assert.equal(mismatch.status,409);
+ const status=await callMerchant('/api/merchant/intents/'+merchantIntentId);
+ assert.equal(status.status,200);assert.equal(status.data.state,'authorized');assert.equal(status.data.amount,'25.00');
+});
 
 test('health endpoint connects to the isolated PostgreSQL database',async()=>{
  const r=await call('/api/health');
