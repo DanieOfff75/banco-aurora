@@ -66,4 +66,4 @@ jobs:
       - name: Apply all migrations and verify schema
         run: bash scripts/test-postgres-migrations.sh
       - name: Run authenticated API integration tests
-        run: node --test tests/api-postgres.integration.test.js
+        run: node --test tests/api-postgres.integration.mjs
