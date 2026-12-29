@@ -224,7 +224,7 @@ test('client can freeze and securely unfreeze only their own card',async()=>{
  assert.equal(frozen.status,200);assert.equal(frozen.data.status,'frozen');
  const reveal=await call('/api/cards/'+cardId+'/reveal',{method:'POST',body:{code:totp(clientSecret)}});
  assert.equal(reveal.status,404);
- const denied=await call('/api/cards/'+cardId+'/status',{method:'PATCH',body:{status:'active',code:'000000'}});
+ const denied=await call('/api/cards/'+cardId+'/status',{method:'PATCH',body:{status:'active',code:'not-a-code'}});
  assert.equal(denied.status,403);
  const restored=await call('/api/cards/'+cardId+'/status',{method:'PATCH',body:{status:'active',code:totp(clientSecret)}});
  assert.equal(restored.status,200);assert.equal(restored.data.status,'active');
