@@ -2,6 +2,14 @@
 set -euo pipefail
 : "${DATABASE_URL:?DATABASE_URL is required}"
 
+# Supabase-provided roles exist in hosted projects; create equivalents in CI's
+# disposable PostgreSQL service so migration GRANT/REVOKE statements are tested.
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'ROLES'
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
+ROLES
+
 migrations=(
   sql/001_initial.sql
   sql/002_staff_bootstrap.sql
