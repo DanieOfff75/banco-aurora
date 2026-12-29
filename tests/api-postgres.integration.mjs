@@ -1,0 +1,111 @@
+import test,{before,after} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash,randomBytes,randomUUID,createHmac} from 'node:crypto';
+
+process.env.VERCEL='1';
+const {Pool}=await import('pg');
+const db=new Pool({connectionString:process.env.DATABASE_URL});
+const {default:app}=await import('../server.js');
+
+function totp(secret,time=Date.now()){
+ const key=Buffer.from(secret,'hex'),message=Buffer.alloc(8);
+ message.writeBigUInt64BE(BigInt(Math.floor(time/30000)));
+ const digest=createHmac('sha1',key).update(message).digest(),offset=digest.at(-1)&15;
+ return String((digest.readUInt32BE(offset)&0x7fffffff)%1000000).padStart(6,'0');
+}
+async function makeSession(userId){
+ const token=randomBytes(32).toString('hex');
+ const hash=createHash('sha256').update(token).digest('hex');
+ await db.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 hour')",[userId,hash]);
+ return token;
+}
+let server,base,clientToken,staffToken,customerNo,customerId,accountIds=[],clientSecret;
+let depositKey;
+
+before(async()=>{
+ server=app.listen(0,'127.0.0.1');
+ await new Promise(resolve=>server.once('listening',resolve));
+ base='http://127.0.0.1:'+server.address().port;
+
+ const email='ci-'+randomUUID()+'@example.test';
+ const staffEmail='ci-staff-'+randomUUID()+'@example.test';
+ clientSecret=randomBytes(20).toString('hex');
+ const staffSecret=randomBytes(20).toString('hex');
+
+ const customer=(await db.query("INSERT INTO customers(kind,legal_name,tax_id,contact_email) VALUES('personal',$1,$2,$3) RETURNING id,customer_no",
+  ['Aurora API CI '+randomUUID(),'CI-'+randomUUID().slice(0,8).toUpperCase(),email])).rows[0];
+ customerId=customer.id;customerNo=customer.customer_no;
+ const client=(await db.query("INSERT INTO users(email,password_hash,role,customer_id,totp_secret,must_change_password) VALUES($1,'ci-hash','client',$2,$3,false) RETURNING id",
+  [email,customerId,clientSecret])).rows[0];
+ const staff=(await db.query("INSERT INTO users(email,password_hash,role,totp_secret,staff_active,must_change_password) VALUES($1,'ci-hash','staff',$2,true,false) RETURNING id",
+  [staffEmail,staffSecret])).rows[0];
+ clientToken=await makeSession(client.id);
+ staffToken=await makeSession(staff.id);
+
+ for(const [kind,label] of [['checking','A'],['savings','B']]){
+  const a=(await db.query("INSERT INTO accounts(customer_id,account_no,kind) VALUES($1,$2,$3) RETURNING id",
+   [customerId,'CI-'+label+'-'+randomUUID(),kind])).rows[0];
+  accountIds.push(a.id);
+ }
+});
+
+after(async()=>{
+ if(server)await new Promise(resolve=>server.close(resolve));
+ await db.end();
+});
+
+async function call(path,{token=clientToken,method='GET',body}={}){
+ const response=await fetch(base+path,{method,headers:{cookie:'aurora_session='+token,'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ const data=await response.json().catch(()=>({}));
+ return {status:response.status,data};
+}
+
+test('health endpoint connects to the isolated PostgreSQL database',async()=>{
+ const r=await call('/api/health');
+ assert.equal(r.status,200);assert.equal(r.data.status,'ok');
+});
+
+test('client can reach profile and mandatory contract screens before accepting terms',async()=>{
+ const me=await call('/api/me');assert.equal(me.status,200);assert.equal(me.data.role,'client');
+ const profile=await call('/api/profile');assert.equal(profile.status,200);assert.equal(profile.data.customerNo,customerNo);
+ const contracts=await call('/api/contracts');assert.equal(contracts.status,200);assert.equal(contracts.data.length,2);
+ assert.ok(contracts.data.every(x=>x.version==='AURORA-SIM-2026.3'));
+ const notifications=await call('/api/notifications');assert.equal(notifications.status,200);
+ assert.ok(notifications.data.some(x=>x.notification_type==='contract'&&x.required===true));
+ const gated=await call('/api/accounts');assert.equal(gated.status,428);
+});
+
+test('client can sign every active-account contract and unlock account access',async()=>{
+ const contracts=await call('/api/contracts');assert.equal(contracts.status,200);
+ for(const contract of contracts.data){
+  const accepted=await call('/api/contracts/'+contract.id+'/accept',{method:'POST',body:{accept:true,code:totp(clientSecret)}});
+  assert.equal(accepted.status,200);
+ }
+ const accounts=await call('/api/accounts');assert.equal(accounts.status,200);assert.equal(accounts.data.length,2);
+ assert.ok(accounts.data.every(x=>x.customer_no===customerNo));
+});
+
+test('branch staff can read the complete customer dossier',async()=>{
+ const history=await call('/api/staff/customers/'+customerNo+'/history',{token:staffToken});
+ assert.equal(history.status,200);
+ assert.equal(history.data.customer.customer_no,customerNo);
+ assert.equal(history.data.accounts.length,2);
+ for(const key of ['cards','contracts','operations','creditApplications','creditCardApplications','creditAgreements','notifications','installments','creditCardStatements','creditCardTransactions','disputes','paymentAgreements','auditTrail','closures','disputeEvents'])
+  assert.ok(Array.isArray(history.data[key]),'missing dossier section '+key);
+});
+
+test('branch deposit requires an explicit owned account and is idempotent',async()=>{
+ const missing=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{customerNo,amount:'25.00',key:'ci-missing-account-001'}});
+ assert.equal(missing.status,404);
+ const mismatch=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{accountId:accountIds[0],customerNo:'000000000000',amount:'25.00',key:'ci-wrong-customer-001'}});
+ assert.equal(mismatch.status,403);
+ depositKey='ci-deposit-'+randomBytes(8).toString('hex');
+ const first=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{accountId:accountIds[0],customerNo,amount:'25.00',key:depositKey}});
+ assert.equal(first.status,200);assert.equal(first.data.repeat,false);
+ const retry=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{accountId:accountIds[0],customerNo,amount:'25.00',key:depositKey}});
+ assert.equal(retry.status,200);assert.equal(retry.data.repeat,true);
+ const history=await call('/api/staff/customers/'+customerNo+'/history',{token:staffToken});
+ assert.equal(history.status,200);
+ assert.equal(history.data.accounts.find(x=>x.id===accountIds[0]).balance,'25.00');
+ assert.equal(history.data.operations.filter(x=>x.description==='Depósito de ventanilla').length,1);
+});
