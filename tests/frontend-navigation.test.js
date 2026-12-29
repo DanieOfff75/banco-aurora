@@ -15,7 +15,7 @@ function startup(path='/'){
     classList:{add(){},remove(){},toggle(){}},setAttribute(){},scrollIntoView(){},focus(){},
     querySelector(){return {disabled:false}},querySelectorAll(){return []},replaceChildren(){},addEventListener(){},reset(){},
     elements:new Proxy({kind:{value:'personal'},accountKind:{value:'checking'},wantsCard:{value:'no'}},
-      {get(target,key){return target[key]||(target[key]={value:''})}})};
+      {get(target,key){return target[key]||(target[key]={value:'',addEventListener(){},removeEventListener(){}})}})};
    cache.set(id,el);
   }
   return cache.get(id);
