@@ -50,7 +50,7 @@ function switchStaffSection(name){
 $$('.staff-tab').forEach(t=>t.onclick=()=>switchStaffSection(t.dataset.staffSection));
 function route(path,replace=false){if(replace)history.replaceState({},'',path);else history.pushState({},'',path);render();}
 function render(){const p=location.pathname;if(p==='/recover'){showView('recovery');$('#recoveryToken').value=new URLSearchParams(location.search).get('token')||'';return;}if(/^\/checkout\/[0-9a-f-]{36}$/i.test(p)){showView('checkout');refreshCheckout();return;}if(p==='/setup'){showView('setup');verifySetupAvailable();return;}if(p==='/access/admin'){if(currentRole==='staff'){showView('staff');switchStaffSection('registration');refreshStaff();}else{showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL DE SUCURSAL';$('#loginTitle').textContent='Acceso de operadores';}}else if(p==='/app'){if(currentRole==='client'){showView('customer');refreshCustomer();}else{showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL';$('#loginTitle').textContent='Ingresa a tu cuenta';}}else if(p==='/login'){showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL';$('#loginTitle').textContent='Ingresa a tu cuenta';}else showView('home');}
-$('#loginNav').onclick=()=>route('/login');$('#heroLogin').onclick=()=>route('/login');$$('[data-route]').forEach(el=>el.onclick=()=>route(el.dataset.route));window.addEventListener('popstate',render);
+$('#loginNav').onclick=()=>route('/login');$('#heroLogin').onclick=()=>route('/login');$('#checkoutLogin').onclick=()=>route('/login?returnTo='+encodeURIComponent(location.pathname));$('[data-route]').forEach(el=>el.onclick=()=>route(el.dataset.route));window.addEventListener('popstate',render);
 function formObject(form){return Object.fromEntries(new FormData(form));}
 function accountCardMarkup(card){
  return '<article class="aurora-account-credential"><div class="aurora-account-credential-brand">✦ BANCO AURORA <span>TARJETÓN INFORMATIVO</span></div><h2>'+escape(card.holder)+'</h2><p>'+escape(card.kind)+' · '+escape(card.accountMasked)+'</p><div class="account-card-meta"><span>Estado: '+escape(card.status)+'</span><span>Moneda: '+escape(card.currency)+'</span><span>Apertura: '+escape(card.openedAt?new Date(card.openedAt).toLocaleDateString('es-MX'):'—')+'</span></div>'+code128Svg(card.reference,{height:44,moduleWidth:1.25})+'<strong class="account-card-reference">'+escape(card.reference)+'</strong><small>'+escape(card.warning)+'</small></article>';
@@ -485,4 +485,5 @@ $('#setupVerifyForm').onsubmit=async e=>{
 
 receiptUI=configureReceipts(api,notify);
 contractUI=initAuroraContracts({api,notify});
+render();
 (async()=>{try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;}catch{}render();})();
