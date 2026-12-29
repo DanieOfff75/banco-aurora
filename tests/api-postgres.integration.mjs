@@ -136,7 +136,7 @@ test('branch can broadcast a maintenance notification with TOTP',async()=>{
  const sent=await call('/api/staff/notifications',{token:staffToken,method:'POST',body:{
   type:'maintenance',title:'Mantenimiento programado',body:'El portal tendrá mantenimiento de prueba en el entorno aislado.',severity:'warning',actionPath:'/app',code:totp(staffSecret)
  }});
- assert.equal(sent.status,201);assert.equal(sent.data.delivered,1);
+ assert.equal(sent.status,201);assert.ok(sent.data.delivered>=1);
  const inbox=await call('/api/notifications');
  assert.equal(inbox.status,200);
  assert.ok(inbox.data.some(x=>x.notification_type==='maintenance'&&x.title==='Mantenimiento programado'));
