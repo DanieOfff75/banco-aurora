@@ -6,7 +6,10 @@ Proyecto **totalmente independiente** de Plataforma Jaguar y Portal SETECFI. La 
 - Portal público `/` con diseño responsive.
 - Inicio de sesión de clientes `/login` y portal de cuentas `/app`.
 - Acceso interno de sucursal `/access/admin` con usuarios de rol `staff`.
-- Alta de persona física o moral, apertura de cuenta y entrega única de credenciales temporales.
+- Alta de persona física o moral, con número de cliente permanente de 12 dígitos; apertura de cuenta y entrega única de credenciales temporales.
+- Identificadores de cliente separados de los números de cuenta, interbancario y ventanilla.
+- Score interno de 0.00 a 10.00, con inicio en 5.00 y evaluación orientativa de productos.
+- Restricción de tarjetas personales de débito y crédito para personas morales; el financiamiento empresarial sigue su evaluación separada.
 - TOTP en el acceso del cliente y al transferir; contraseña temporal con cambio forzoso.
 - Depósitos de sucursal, transferencias entre usuarios y destinos externos simulados.
 - Libro mayor de doble partida en PostgreSQL, con operaciones atómicas y saldos calculados a partir de asientos contables.
