@@ -18,7 +18,7 @@ BEGIN
   IF v_type<>'numeric' OR coalesce(v_max,0)>10 THEN
     IF coalesce(v_max,0)>10 THEN
       ALTER TABLE public.card_products ALTER COLUMN min_score TYPE numeric(4,2)
-       USING round(min_score::numeric/100,2);
+       USING round(CASE WHEN min_score::numeric>10 THEN min_score::numeric/100 ELSE min_score::numeric END,2);
     ELSE
       ALTER TABLE public.card_products ALTER COLUMN min_score TYPE numeric(4,2)
        USING min_score::numeric;
@@ -31,7 +31,7 @@ BEGIN
   IF v_type<>'numeric' OR coalesce(v_max,0)>10 THEN
     IF coalesce(v_max,0)>10 THEN
       ALTER TABLE public.credit_applications ALTER COLUMN score_at_application TYPE numeric(4,2)
-       USING round(score_at_application::numeric/100,2);
+       USING round(CASE WHEN score_at_application::numeric>10 THEN score_at_application::numeric/100 ELSE score_at_application::numeric END,2);
     ELSE
       ALTER TABLE public.credit_applications ALTER COLUMN score_at_application TYPE numeric(4,2)
        USING score_at_application::numeric;
