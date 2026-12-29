@@ -22,3 +22,10 @@ test('on-time payments improve score and late payments reduce it',()=>{
   assert.equal(scoreFor({...base,latePayments:2}),'4.50');
   assert.equal(scoreFor({...base,overduePayments:1}),'4.60');
 });
+
+test('prolonged inactivity has a small capped penalty',()=>{
+  const createdAt=new Date().toISOString();
+  const base={createdAt,balanceCents:'0',operations:0};
+  assert.equal(scoreFor({...base,inactivityDays:120}),'4.85');
+  assert.equal(scoreFor({...base,inactivityDays:1000}),'4.50');
+});
