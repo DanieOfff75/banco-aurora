@@ -160,6 +160,8 @@ app.post('/api/staff/customers',auth,role('staff'),guardPassword,async(req,res)=
     WHERE ($1::text IS NOT NULL AND upper(tax_id)=upper($1)) OR lower(contact_email)=lower($2)
     FOR UPDATE`,[normalizedTaxId,e]);
    if(matches.rows.length>1)fail('Los datos fiscales o el correo coinciden con más de un expediente. Revisa el expediente antes de abrir otra cuenta.',409);
+   const emailOwner=await c.query('SELECT customer_id FROM users WHERE lower(email)=lower($1) FOR UPDATE',[e]);
+   if(emailOwner.rows[0]&&emailOwner.rows[0].customer_id!==matches.rows[0]?.id)fail('El correo ya está asociado a otro cliente. No se creará un expediente duplicado.',409);
    let customer,customerNo,credentialsIssued=false,totpSecret=null;
    if(matches.rows[0]){
     const existing=matches.rows[0];
