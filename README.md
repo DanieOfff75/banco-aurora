@@ -14,7 +14,7 @@ Proyecto **totalmente independiente** de Plataforma Jaguar y Portal SETECFI. La 
 - Depósitos de sucursal, transferencias entre usuarios y destinos externos simulados.
 - Libro mayor de doble partida en PostgreSQL, con operaciones atómicas y saldos calculados a partir de asientos contables.
 - Portal del cliente con perfil, número permanente, score visual, cambio de correo con TOTP, cambio de contraseña, acceso a Clave Polar y centro de notificaciones.
-- Crédito personal y empresarial con evaluación de capacidad; 120 MSI sin intereses solo para personas físicas VIP Aurora con score >= 9.60, sujetos a revisión humana y capacidad de pago.
+- Crédito personal y empresarial con evaluación de capacidad; el límite empresarial preliminar escala con hasta 24 meses de flujo libre del negocio. Los 120 MSI sin intereses se reservan a personas físicas VIP Aurora con score >= 9.60 y aprobación humana.
 - Avisos flotantes prioritarios para firma de contrato, mantenimiento, seguridad y ofertas simuladas; publicación por sucursal con TOTP.
 - Contrato Aurora versión 2026.3 con 36 cláusulas y aceptación obligatoria por cada cuenta activa antes de operaciones protegidas.
 - Expediente integral de sucursal: cuentas, saldos, movimientos, tarjetas enmascaradas, contratos, créditos, mensualidades, estados de tarjeta, disputas, acuerdos de pago, avisos, cierres y bitácora.
