@@ -77,7 +77,115 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='trg_aurora_customer_no') THEN
     RAISE EXCEPTION 'Permanent customer-number trigger is missing';
   END IF;
-END $$;
+END $;
+
+DO $
+DECLARE
+  business_customer uuid;
+  business_account uuid;
+  merchant_id uuid;
+  intent_id uuid;
+  intent_state text;
+  intent_expiry timestamptz;
+  mismatch_id uuid;
+BEGIN
+  INSERT INTO public.customers(kind,legal_name,contact_email)
+  VALUES('business','Aurora CI Business','ci-business@example.test')
+  RETURNING id INTO business_customer;
+
+  INSERT INTO public.accounts(customer_id,account_no,kind,branch_account_no,interbank_demo_id)
+  VALUES(business_customer,'CI-'||replace(gen_random_uuid()::text,'-',''),'business',
+    lpad(nextval('public.aurora_branch_account_seq')::text,12,'0'),
+    '999'||lpad(nextval('public.aurora_branch_account_seq')::text,15,'0'))
+  RETURNING id INTO business_account;
+
+  BEGIN
+    INSERT INTO public.credit_card_applications(
+      customer_id,account_id,requested_limit_cents,monthly_income_cents,monthly_expenses_cents,
+      existing_debt_payment_cents,employment_type,employment_months,purpose,
+      score_at_application,affordability_ratio_bps
+    ) VALUES(business_customer,business_account,100000,1000000,100000,0,
+      'business_owner',24,'Prueba de bloqueo de tarjeta empresarial',5.00,1000);
+    RAISE EXCEPTION 'Business credit-card guard did not reject the application';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  INSERT INTO public.merchant_links(merchant_key,display_name,destination_account_id,status)
+  VALUES('CI-'||replace(gen_random_uuid()::text,'-',''),'Aurora CI Merchant',business_account,'active')
+  RETURNING id INTO merchant_id;
+
+  INSERT INTO public.payment_intents(merchant_link_id,external_charge_ref,amount_cents)
+  VALUES(merchant_id,'CI-INTENT-RETRY',12500) RETURNING id INTO intent_id;
+
+  UPDATE public.payment_intents SET expires_at=now()-interval '1 minute' WHERE id=intent_id;
+
+  INSERT INTO public.payment_intents(merchant_link_id,external_charge_ref,amount_cents)
+  VALUES(merchant_id,'CI-INTENT-RETRY',12500)
+  ON CONFLICT(merchant_link_id,external_charge_ref) DO UPDATE
+  SET state=CASE WHEN payment_intents.state IN ('declined','cancelled')
+        OR (payment_intents.state='created' AND payment_intents.expires_at<=now())
+       THEN 'created' ELSE payment_intents.state END,
+      expires_at=CASE WHEN payment_intents.state IN ('declined','cancelled')
+        OR (payment_intents.state='created' AND payment_intents.expires_at<=now())
+       THEN now()+interval '30 minutes' ELSE payment_intents.expires_at END,
+      operation_id=CASE WHEN payment_intents.state IN ('declined','cancelled')
+        OR (payment_intents.state='created' AND payment_intents.expires_at<=now())
+       THEN NULL ELSE payment_intents.operation_id END,
+      payment_method=CASE WHEN payment_intents.state IN ('declined','cancelled')
+        OR (payment_intents.state='created' AND payment_intents.expires_at<=now())
+       THEN NULL ELSE payment_intents.payment_method END,
+      card_last4=CASE WHEN payment_intents.state IN ('declined','cancelled')
+        OR (payment_intents.state='created' AND payment_intents.expires_at<=now())
+       THEN NULL ELSE payment_intents.card_last4 END,
+      card_id=CASE WHEN payment_intents.state IN ('declined','cancelled')
+        OR (payment_intents.state='created' AND payment_intents.expires_at<=now())
+       THEN NULL ELSE payment_intents.card_id END,
+      decline_reason=CASE WHEN payment_intents.state IN ('declined','cancelled')
+        OR (payment_intents.state='created' AND payment_intents.expires_at<=now())
+       THEN NULL ELSE payment_intents.decline_reason END,
+      updated_at=CASE WHEN payment_intents.state IN ('declined','cancelled')
+        OR (payment_intents.state='created' AND payment_intents.expires_at<=now())
+       THEN now() ELSE payment_intents.updated_at END
+  WHERE payment_intents.amount_cents=EXCLUDED.amount_cents
+  RETURNING id,state,expires_at INTO intent_id,intent_state,intent_expiry;
+
+  IF intent_state<>'created' OR intent_expiry<=now() THEN
+    RAISE EXCEPTION 'Expired Jaguar payment intent was not renewed';
+  END IF;
+
+  UPDATE public.payment_intents SET state='authorized' WHERE id=intent_id;
+
+  INSERT INTO public.payment_intents(merchant_link_id,external_charge_ref,amount_cents)
+  VALUES(merchant_id,'CI-INTENT-RETRY',12500)
+  ON CONFLICT(merchant_link_id,external_charge_ref) DO UPDATE
+  SET state=CASE WHEN payment_intents.state IN ('declined','cancelled')
+        OR (payment_intents.state='created' AND payment_intents.expires_at<=now())
+       THEN 'created' ELSE payment_intents.state END,
+      expires_at=CASE WHEN payment_intents.state IN ('declined','cancelled')
+        OR (payment_intents.state='created' AND payment_intents.expires_at<=now())
+       THEN now()+interval '30 minutes' ELSE payment_intents.expires_at END,
+      updated_at=CASE WHEN payment_intents.state IN ('declined','cancelled')
+        OR (payment_intents.state='created' AND payment_intents.expires_at<=now())
+       THEN now() ELSE payment_intents.updated_at END
+  WHERE payment_intents.amount_cents=EXCLUDED.amount_cents
+  RETURNING state INTO intent_state;
+
+  IF intent_state<>'authorized' THEN
+    RAISE EXCEPTION 'Authorized payment intent was incorrectly reset';
+  END IF;
+
+  INSERT INTO public.payment_intents(merchant_link_id,external_charge_ref,amount_cents)
+  VALUES(merchant_id,'CI-INTENT-RETRY',99999)
+  ON CONFLICT(merchant_link_id,external_charge_ref) DO UPDATE
+  SET amount_cents=EXCLUDED.amount_cents
+  WHERE payment_intents.amount_cents=EXCLUDED.amount_cents
+  RETURNING id INTO mismatch_id;
+
+  IF mismatch_id IS NOT NULL THEN
+    RAISE EXCEPTION 'Payment intent amount mismatch was not rejected';
+  END IF;
+END $;
 SQL
 
 echo "PostgreSQL migration and schema smoke tests passed."
