@@ -451,7 +451,7 @@ async function decideCredit(id,decision,termMonths){
  const note=prompt('Motivo y observaciones de la decisión (mínimo 8 caracteres)');if(!note||note.trim().length<8)return;
  const payload={decision,code,note:note.trim()};
  if(decision==='approved'){if(Number(termMonths)===120){payload.annualRateBps=0;}else{const rateText=prompt('Tasa anual en puntos base (2400 = 24%). Sugerencia: 2400','2400');if(rateText===null)return;payload.annualRateBps=rateText.trim()===''?2400:Number(rateText);if(!Number.isInteger(payload.annualRateBps))return;}const amount=prompt('Monto aprobado en MXN (vacío para usar el solicitado)');if(amount===null)return;if(amount.trim())payload.approvedAmount=amount.trim();}
- try{const r=await api('/staff/credit/'+encodeURIComponent(id)+'/underwrite',{method:'POST',body:JSON.stringify(payload)});notify(decision==='approved'?'Oferta creada: '+r.monthlyPayment+' MXN al mes. El cliente debe aceptarla para recibir fondos.':'Solicitud rechazada.');await refreshStaffCreditApplications();}
+ try{const r=await api('/staff/credit/'+encodeURIComponent(id)+'/underwrite',{method:'POST',body:JSON.stringify(payload)});notify(decision==='approved'?(r.msi?'Oferta VIP Aurora aprobada: 120 MSI sin intereses de '+r.monthlyPayment+' MXN al mes.':'Oferta creada: '+r.monthlyPayment+' MXN al mes.')+' El cliente debe aceptarla para recibir fondos.':'Solicitud rechazada.');await refreshStaffCreditApplications();}
  catch(e){notify(e.message);}
 }
 
