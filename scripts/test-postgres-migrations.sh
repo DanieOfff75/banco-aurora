@@ -111,6 +111,22 @@ BEGIN
     NULL;
   END;
 
+  BEGIN
+    INSERT INTO public.virtual_cards(account_id,card_number,expires_month,expires_year,card_type)
+    VALUES(business_account,'9999'||lpad(nextval('public.aurora_branch_account_seq')::text,12,'0'),12,2035,'debit');
+    RAISE EXCEPTION 'Business debit-card issuance guard did not reject the card';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
+  BEGIN
+    INSERT INTO public.virtual_cards(account_id,card_number,expires_month,expires_year,card_type,credit_limit_cents,billing_cycle_day,payment_due_day)
+    VALUES(business_account,'9999'||lpad(nextval('public.aurora_branch_account_seq')::text,12,'0'),12,2035,'credit',100000,15,25);
+    RAISE EXCEPTION 'Business credit-card issuance guard did not reject the card';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
+
   INSERT INTO public.merchant_links(merchant_key,display_name,destination_account_id,status)
   VALUES('CI-'||replace(gen_random_uuid()::text,'-',''),'Aurora CI Merchant',business_account,'active')
   RETURNING id INTO merchant_id;
