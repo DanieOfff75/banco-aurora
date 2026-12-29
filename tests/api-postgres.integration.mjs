@@ -133,6 +133,8 @@ test('branch staff can read the complete customer dossier',async()=>{
 });
 
 test('account closure requires a signed notice and disables pending merchant links',async()=>{
+ const blocked=await call('/api/staff/accounts/'+accountIds[0]+'/closure',{token:staffToken,method:'POST',body:{code:totp(staffSecret)}});
+ assert.equal(blocked.status,409);
  const requested=await call('/api/staff/accounts/'+accountIds[1]+'/closure',{token:staffToken,method:'POST',body:{code:totp(staffSecret)}});
  assert.equal(requested.status,201);assert.equal(requested.data.status,'pending_signature');
  assert.equal(requested.data.document.customer.number,customerNo);assert.equal(requested.data.document.noticeDays,7);
