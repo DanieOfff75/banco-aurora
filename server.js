@@ -15,6 +15,7 @@ import {issueCard} from './lib/products.js';
 import {issueContract,registerContracts,CONTRACT_VERSION} from './lib/contracts.js';
 import {registerCustomerPortal} from './lib/customer-portal.js';
 import {registerAccountClosures} from './lib/account-closures.js';
+import {isTermsExemptPath} from './lib/terms-gate.js';
 const {Pool}=pg;
 // Preview environments may intentionally omit DATABASE_URL to avoid sharing production data.
 const databaseConfigured=Boolean(process.env.DATABASE_URL);
@@ -90,12 +91,7 @@ async function auth(req,res,next){try{const token=cookies(req).aurora_session;if
 function role(which){return (req,res,next)=>req.user.role===which?next():res.status(403).json({error:'Acceso no autorizado'});}
 function guardPassword(req,res,next){
  if(req.user.must_change_password)return res.status(403).json({error:'Actualiza tu contraseña primero'});
- // Express exposes the full mounted path here (for example /api/contracts).
- // Normalize it before applying the mandatory-contract gate so customers can
- // always reach profile, notifications, and contract acceptance while pending.
- const pathName=(req.path||'').replace(/^\/api(?=\/|$)/,'')||'/';
- const termsExempt=['/contracts','/profile','/notifications','/password','/polar/status','/polar/enroll','/polar/recover','/me','/logout'];
- if(req.user.role!=='client'||termsExempt.some(p=>pathName===p||pathName.startsWith(p+'/'))||(pathName==='/closures'&&req.method==='GET')||(pathName.startsWith('/closures/')&&req.method==='GET'))return next();
+ if(req.user.role!=='client'||isTermsExemptPath(req.path,req.method))return next();
  pool.query(`SELECT EXISTS(SELECT 1 FROM accounts a WHERE a.customer_id=$1 AND a.status='active'
   AND NOT EXISTS(SELECT 1 FROM account_contracts d WHERE d.account_id=a.id AND d.version=$2 AND d.accepted_at IS NOT NULL)) AS pending`,[req.user.customer_id,CONTRACT_VERSION])
  .then(r=>r.rows[0]?.pending?res.status(428).json({error:'Debes revisar y aceptar el contrato actualizado para continuar'}):next())
