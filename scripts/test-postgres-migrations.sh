@@ -188,4 +188,62 @@ BEGIN
 END $ci2$;
 SQL
 
+# Parse every customer dossier query against the freshly migrated schema.
+customer_id=$(psql "$DATABASE_URL" -Atqc "INSERT INTO public.customers(kind,legal_name,contact_email) VALUES('personal','Aurora CI History','ci-history@example.test') RETURNING id")
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v customer_id="$customer_id" <<'HISTORY'
+EXPLAIN SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.kind,a.status,a.currency,a.created_at,
+ COALESCE(sum(p.amount_cents),0)::text AS balance FROM accounts a LEFT JOIN postings p ON p.account_id=a.id
+ WHERE a.customer_id=:'customer_id'::uuid GROUP BY a.id ORDER BY a.created_at DESC;
+EXPLAIN SELECT vc.id,vc.card_type,vc.product_code,cp.display_name,RIGHT(vc.card_number,4) AS last4,vc.status,vc.created_at
+ FROM virtual_cards vc JOIN accounts a ON a.id=vc.account_id LEFT JOIN card_products cp ON cp.code=vc.product_code
+ WHERE a.customer_id=:'customer_id'::uuid ORDER BY vc.created_at DESC;
+EXPLAIN SELECT id,folio,version,issued_at,accepted_at,acceptance_method FROM account_contracts
+ WHERE customer_id=:'customer_id'::uuid ORDER BY issued_at DESC;
+EXPLAIN SELECT DISTINCT o.id,o.receipt_reference,o.operation_type,o.description,o.amount_cents::text,o.created_at
+ FROM operations o LEFT JOIN postings p ON p.operation_id=o.id LEFT JOIN accounts a ON a.id=p.account_id
+ WHERE a.customer_id=:'customer_id'::uuid
+ OR EXISTS(SELECT 1 FROM payment_intents pi JOIN virtual_cards vc ON vc.id=pi.card_id JOIN accounts ca ON ca.id=vc.account_id WHERE pi.operation_id=o.id AND ca.customer_id=:'customer_id'::uuid)
+ OR EXISTS(SELECT 1 FROM credit_card_transactions ct JOIN virtual_cards cv ON cv.id=ct.card_id JOIN accounts ca ON ca.id=cv.account_id WHERE ct.operation_id=o.id AND ca.customer_id=:'customer_id'::uuid)
+ ORDER BY o.created_at DESC LIMIT 500;
+EXPLAIN SELECT id,requested_cents::text,term_months,customer_type,score_at_application,status,created_at,decided_at,note
+ FROM credit_applications WHERE customer_id=:'customer_id'::uuid ORDER BY created_at DESC;
+EXPLAIN SELECT id,requested_limit_cents::text,monthly_income_cents::text,monthly_expenses_cents::text,existing_debt_payment_cents::text,employment_type,employment_months,purpose,score_at_application,status,approved_limit_cents::text,created_at,decided_at,decision_note
+ FROM credit_card_applications WHERE customer_id=:'customer_id'::uuid ORDER BY created_at DESC;
+EXPLAIN SELECT id,principal_cents::text,outstanding_cents::text,annual_rate_bps,term_months,installment_cents::text,next_due_date,status,created_at
+ FROM credit_agreements WHERE customer_id=:'customer_id'::uuid ORDER BY created_at DESC;
+EXPLAIN SELECT id,notification_type,title,body,severity,created_at,read_at FROM customer_notifications
+ WHERE customer_id=:'customer_id'::uuid ORDER BY created_at DESC LIMIT 100;
+EXPLAIN SELECT i.id,i.installment_no,i.due_date,i.total_cents::text,i.paid_cents::text,i.status,ca.id AS agreement_id
+ FROM credit_installments i JOIN credit_agreements ca ON ca.id=i.agreement_id
+ WHERE ca.customer_id=:'customer_id'::uuid ORDER BY i.due_date DESC LIMIT 300;
+EXPLAIN SELECT s.id,s.period_start,s.period_end,s.due_date,s.statement_balance_cents::text,s.paid_cents::text,s.status,RIGHT(vc.card_number,4) AS last4
+ FROM credit_card_statements s JOIN virtual_cards vc ON vc.id=s.card_id JOIN accounts a ON a.id=vc.account_id
+ WHERE a.customer_id=:'customer_id'::uuid ORDER BY s.due_date DESC LIMIT 100;
+EXPLAIN SELECT t.id,t.transaction_type,t.amount_cents::text,t.description,t.created_at,RIGHT(vc.card_number,4) AS last4,o.receipt_reference
+ FROM credit_card_transactions t JOIN virtual_cards vc ON vc.id=t.card_id JOIN accounts a ON a.id=vc.account_id
+ JOIN operations o ON o.id=t.operation_id WHERE a.customer_id=:'customer_id'::uuid ORDER BY t.created_at DESC LIMIT 300;
+EXPLAIN SELECT id,folio,reason,description,status,resolution,resolution_note,amount_cents::text,opened_at,updated_at,resolved_at
+ FROM card_disputes WHERE customer_id=:'customer_id'::uuid ORDER BY opened_at DESC LIMIT 100;
+EXPLAIN SELECT p.id,p.payment_mode,p.fixed_amount_cents::text,p.debit_day,p.next_run_date,p.status,p.allow_overdraft,p.overdraft_limit_cents::text,a.branch_account_no,
+ p.credit_agreement_id,p.credit_card_id FROM payment_agreements p JOIN accounts a ON a.id=p.debit_account_id
+ WHERE p.customer_id=:'customer_id'::uuid ORDER BY p.created_at DESC LIMIT 100;
+EXPLAIN SELECT e.id,e.action,e.at,u.email AS operator FROM audit_events e LEFT JOIN users u ON u.id=e.actor_id
+ WHERE e.target_id=:'customer_id'::uuid
+ OR e.target_id IN (SELECT id FROM accounts WHERE customer_id=:'customer_id'::uuid)
+ OR e.target_id IN (SELECT id FROM account_contracts WHERE customer_id=:'customer_id'::uuid)
+ OR e.target_id IN (SELECT id FROM credit_applications WHERE customer_id=:'customer_id'::uuid)
+ OR e.target_id IN (SELECT id FROM credit_card_applications WHERE customer_id=:'customer_id'::uuid)
+ OR e.target_id IN (SELECT id FROM credit_agreements WHERE customer_id=:'customer_id'::uuid)
+ OR e.target_id IN (SELECT id FROM card_disputes WHERE customer_id=:'customer_id'::uuid)
+ OR e.target_id IN (SELECT id FROM payment_agreements WHERE customer_id=:'customer_id'::uuid)
+ OR e.target_id IN (SELECT id FROM account_closure_requests WHERE customer_id=:'customer_id'::uuid)
+ ORDER BY e.at DESC LIMIT 500;
+EXPLAIN SELECT id,folio,status,requested_at,signed_at,effective_at,closed_at,closure_note FROM account_closure_requests
+ WHERE customer_id=:'customer_id'::uuid ORDER BY requested_at DESC LIMIT 50;
+EXPLAIN SELECT e.id,e.dispute_id,d.folio,e.event_type,e.from_status,e.to_status,e.note,e.created_at,u.email AS operator
+ FROM card_dispute_events e JOIN card_disputes d ON d.id=e.dispute_id
+ LEFT JOIN users u ON u.id=e.actor_id WHERE d.customer_id=:'customer_id'::uuid
+ ORDER BY e.created_at DESC LIMIT 300;
+HISTORY
+
 echo "PostgreSQL migration and schema smoke tests passed."
