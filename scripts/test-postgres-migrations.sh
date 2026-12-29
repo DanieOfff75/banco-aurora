@@ -36,7 +36,7 @@ for migration in "${migrations[@]}"; do
 done
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-DO $$
+DO $ci1$
 DECLARE
   customer_a uuid;
   customer_b uuid;
@@ -77,9 +77,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname='trg_aurora_customer_no') THEN
     RAISE EXCEPTION 'Permanent customer-number trigger is missing';
   END IF;
-END $;
+END $ci1$;
 
-DO $
+DO $ci2$
 DECLARE
   business_customer uuid;
   business_account uuid;
@@ -185,7 +185,7 @@ BEGIN
   IF mismatch_id IS NOT NULL THEN
     RAISE EXCEPTION 'Payment intent amount mismatch was not rejected';
   END IF;
-END $;
+END $ci2$;
 SQL
 
 echo "PostgreSQL migration and schema smoke tests passed."
