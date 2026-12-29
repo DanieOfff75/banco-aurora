@@ -153,25 +153,52 @@ app.post('/api/staff/customers',auth,role('staff'),guardPassword,async(req,res)=
  const {kind,legalName,email,taxId,accountKind,wantsCard,cardProduct,wantsAccountCredential}=req.body||{};
  if(!['personal','business'].includes(kind)||!['checking','savings','business'].includes(accountKind)||
    (kind==='business'&&accountKind!=='business')||(kind==='business'&&wantsCard==='yes')||String(legalName||'').trim().length<5||!/^\S+@\S+\.\S+$/.test(String(email||'')))fail('Datos de alta inválidos');
- const e=String(email).toLowerCase().trim(),temp=crypto.randomBytes(16).toString('base64url'),secret=newTotpSecret();
+ const e=String(email).toLowerCase().trim(),normalizedTaxId=String(taxId||'').trim().toUpperCase()||null,temp=crypto.randomBytes(16).toString('base64url');
  const result=await tx(async c=>{
-   const cr=await c.query('INSERT INTO customers(kind,legal_name,tax_id,contact_email,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id,customer_no',[kind,legalName.trim(),taxId||null,e,req.user.id]);const customer=cr.rows[0].id;
-   await c.query('INSERT INTO users(email,password_hash,role,customer_id,totp_secret,must_change_password) VALUES($1,$2,$3,$4,$5,true)',[e,hashPassword(temp),'client',customer,secret]);
+   const matches=await c.query(`SELECT id,customer_no,kind,legal_name,tax_id,contact_email
+    FROM customers
+    WHERE ($1::text IS NOT NULL AND upper(tax_id)=upper($1)) OR lower(contact_email)=lower($2)
+    FOR UPDATE`,[normalizedTaxId,e]);
+   if(matches.rows.length>1)fail('Los datos fiscales o el correo coinciden con más de un expediente. Revisa el expediente antes de abrir otra cuenta.',409);
+   let customer,customerNo,credentialsIssued=false,totpSecret=null;
+   if(matches.rows[0]){
+    const existing=matches.rows[0];
+    if(existing.kind!==kind)fail('El identificador ya pertenece a un expediente de otro tipo de cliente.',409);
+    if(normalizedTaxId&&existing.tax_id&&existing.tax_id.toUpperCase()!==normalizedTaxId)fail('El RFC/identificador fiscal no coincide con el expediente existente.',409);
+    if(existing.legal_name.trim().toLocaleLowerCase('es-MX')!==String(legalName).trim().toLocaleLowerCase('es-MX'))fail('El nombre no coincide con el expediente existente. Actualiza primero los datos del cliente.',409);
+    customer=existing.id;customerNo=existing.customer_no;
+    const existingUser=await c.query("SELECT id,email FROM users WHERE customer_id=$1 AND role='client' FOR UPDATE",[customer]);
+    if(existingUser.rows[0]){
+     if(existingUser.rows[0].email.toLowerCase()!==e)fail('El cliente ya tiene acceso con otro correo. Conserva el correo registrado para vincular la nueva cuenta.',409);
+    }else{
+     totpSecret=newTotpSecret();
+     await c.query("INSERT INTO users(email,password_hash,role,customer_id,totp_secret,must_change_password) VALUES($1,$2,'client',$3,$4,true)",[e,hashPassword(temp),customer,totpSecret]);
+     credentialsIssued=true;
+    }
+   }else{
+    totpSecret=newTotpSecret();
+    const cr=await c.query('INSERT INTO customers(kind,legal_name,tax_id,contact_email,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id,customer_no',[kind,legalName.trim(),normalizedTaxId,e,req.user.id]);
+    customer=cr.rows[0].id;customerNo=cr.rows[0].customer_no;
+    await c.query("INSERT INTO users(email,password_hash,role,customer_id,totp_secret,must_change_password) VALUES($1,$2,'client',$3,$4,true)",[e,hashPassword(temp),customer,totpSecret]);
+    credentialsIssued=true;
+   }
    const acc='90'+String(BigInt('0x'+crypto.randomBytes(9).toString('hex'))%10000000000000000n).padStart(16,'0');
    const a=await c.query('INSERT INTO accounts(customer_id,account_no,kind) VALUES($1,$2,$3) RETURNING id,account_no',[customer,acc,accountKind]);
    const accountCredentialRequested=wantsAccountCredential==='yes';
    const contract=await issueContract(c,a.rows[0].id,req.user.id,kind==='personal'&&wantsCard==='yes'?(cardProduct||'base'):null,accountCredentialRequested);
    let debitCard=null;
    if(kind==='personal'&&wantsCard==='yes')debitCard=await issueCard(c,{accountId:a.rows[0].id,productCode:cardProduct||'base',actorId:req.user.id});
-   await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,'create_customer',$2)",[req.user.id,customer]);
+   await c.query("INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,$2,$3)",[req.user.id,matches.rows[0]?'open_additional_customer_account':'create_customer',customer]);
    let credential=null;
    if(accountCredentialRequested){
     const issued=await c.query("INSERT INTO public.account_credentials(account_id,reference,issued_by) VALUES($1,$2,$3) ON CONFLICT(account_id) DO UPDATE SET issued_by=EXCLUDED.issued_by,issued_at=now() RETURNING reference",[a.rows[0].id,'AUR-A-'+a.rows[0].id,req.user.id]);
     credential={requested:true,reference:issued.rows[0].reference,accountId:a.rows[0].id};
    }
-   return {customerId:customer,customerNo:cr.rows[0].customer_no,account:a.rows[0].account_no,card:debitCard,accountCredential:credential||{requested:false},contract:{id:contract.id,folio:contract.folio,issuedAt:contract.issued_at}};
+   return {customerId:customer,customerNo,credentialsIssued,totpSecretHex:totpSecret,account:a.rows[0].account_no,card:debitCard,accountCredential:credential||{requested:false},contract:{id:contract.id,folio:contract.folio,issuedAt:contract.issued_at}};
  });
- const totpUri=`otpauth://totp/BancoAurora:${encodeURIComponent(e)}?secret=${base32(Buffer.from(secret,'hex'))}&issuer=BancoAurora&digits=6&period=30`;const totpQrDataUrl=await QRCode.toDataURL(totpUri,{errorCorrectionLevel:'M',margin:1,width:240});res.setHeader('Cache-Control','no-store');res.status(201).json({...result,email:e,temporaryPassword:temp,totpSecret:toBase32(secret),totpUri,totpQrDataUrl});
+ const totpUri=result.credentialsIssued?`otpauth://totp/BancoAurora:${encodeURIComponent(e)}?secret=${base32(Buffer.from(result.totpSecretHex,'hex'))}&issuer=BancoAurora&digits=6&period=30`:null;
+ const totpQrDataUrl=totpUri?await QRCode.toDataURL(totpUri,{errorCorrectionLevel:'M',margin:1,width:240}):null;
+ res.setHeader('Cache-Control','no-store');res.status(201).json({...result,email:e,temporaryPassword:result.credentialsIssued?temp:null,totpSecret:result.credentialsIssued?toBase32(result.totpSecretHex):null,totpUri,totpQrDataUrl});
  }catch(e){err(res,e);}});
 function base32(buf){const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,val=0,out='';for(const b of buf){val=(val<<8)|b;bits+=8;while(bits>=5){out+=alphabet[(val>>>(bits-5))&31];bits-=5;}}if(bits)out+=alphabet[(val<<(5-bits))&31];return out;}
 async function move(c,{actor,kind,amount,from,to,description,destination,key}){
