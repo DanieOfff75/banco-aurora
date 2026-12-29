@@ -186,6 +186,11 @@ test('business customer credit limit scales with declared free cash flow',async(
  assert.equal(contracts.status,200);assert.equal(contracts.data.length,1);
  const signed=await call('/api/contracts/'+contracts.data[0].id+'/accept',{token:businessToken,method:'POST',body:{accept:true,code:totp(businessSecret)}});
  assert.equal(signed.status,200);
+ const business120=await call('/api/credit/applications',{token:businessToken,method:'POST',body:{
+  amount:'10000000.00',months:120,monthlyIncome:'1000000.00',monthlyExpenses:'200000.00',existingDebt:'100000.00',
+  employmentType:'business_owner',employmentMonths:120,purpose:'Prueba de restricción MSI para persona moral'
+ }});
+ assert.equal(business120.status,422);
  const application=await call('/api/credit/applications',{token:businessToken,method:'POST',body:{
   amount:'10000000.00',months:60,monthlyIncome:'1000000.00',monthlyExpenses:'200000.00',
   existingDebt:'100000.00',employmentType:'business_owner',employmentMonths:120,
