@@ -92,7 +92,7 @@ function guardPassword(req,res,next){
  if(req.user.must_change_password)return res.status(403).json({error:'Actualiza tu contraseña primero'});
  const pathName=req.path||'';
  const termsExempt=['/contracts','/profile','/notifications','/password','/polar/status','/polar/enroll','/polar/recover','/me','/logout'];
- if(req.user.role!=='client'||termsExempt.some(p=>pathName===p||pathName.startsWith(p+'/')))return next();
+ if(req.user.role!=='client'||termsExempt.some(p=>pathName===p||pathName.startsWith(p+'/'))||(pathName==='/closures'&&req.method==='GET')||(pathName.startsWith('/closures/')&&req.method==='GET'))return next();
  pool.query(`SELECT EXISTS(SELECT 1 FROM accounts a WHERE a.customer_id=$1 AND a.status='active'
   AND NOT EXISTS(SELECT 1 FROM account_contracts d WHERE d.account_id=a.id AND d.version=$2 AND d.accepted_at IS NOT NULL)) AS pending`,[req.user.customer_id,CONTRACT_VERSION])
  .then(r=>r.rows[0]?.pending?res.status(428).json({error:'Debes revisar y aceptar el contrato actualizado para continuar'}):next())
