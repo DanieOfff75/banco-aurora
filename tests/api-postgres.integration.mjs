@@ -133,6 +133,34 @@ test('client can sign every active-account contract and unlock account access',a
  assert.equal(methods.rows.length,2);assert.ok(methods.rows.every(x=>x.acceptance_method==='client_totp'));
 });
 
+test('credit applications enforce VIP 120 MSI and notify approved offers',async()=>{
+ const baseApplication={amount:'10000.00',monthlyIncome:'100000.00',monthlyExpenses:'30000.00',existingDebt:'0.00',employmentType:'salaried',employmentMonths:24,purpose:'Capital de trabajo personal para prueba'};
+ const denied120=await call('/api/credit/applications',{method:'POST',body:{...baseApplication,months:120}});
+ assert.equal(denied120.status,422);
+ const applied=await call('/api/credit/applications',{method:'POST',body:{...baseApplication,months:12}});
+ assert.equal(applied.status,201);assert.ok(Number(applied.data.score)>=0&&Number(applied.data.score)<9.6);
+ const approved=await call('/api/staff/credit/'+applied.data.id+'/underwrite',{token:staffToken,method:'POST',body:{
+  decision:'approved',note:'Capacidad de pago validada en pruebas',annualRateBps:2400,code:totp(staffSecret)
+ }});
+ assert.equal(approved.status,200);assert.equal(approved.data.status,'approved');
+ const offerNotice=await call('/api/notifications');
+ assert.ok(offerNotice.data.some(x=>x.notification_type==='credit_offer'));
+
+ const vipCustomer=(await db.query("INSERT INTO customers(kind,legal_name,contact_email) VALUES('personal','Aurora CI VIP','ci-vip-'+replace(gen_random_uuid()::text,'-','')||'@example.test') RETURNING id")).rows[0];
+ const vipAccount=(await db.query("INSERT INTO accounts(customer_id,account_no,kind) VALUES($1,$2,'checking') RETURNING id",[vipCustomer.id,'CI-VIP-'+randomUUID()])).rows[0];
+ const vipApp=(await db.query(`INSERT INTO credit_applications(account_id,customer_id,requested_cents,term_months,customer_type,score_at_application,
+  monthly_income_cents,monthly_expenses_cents,existing_debt_payment_cents,employment_type,employment_months,credit_purpose,status)
+  VALUES($1,$2,12000000,120,'personal',9.60,100000000,10000000,0,'salaried',60,'Prueba controlada de 120 MSI VIP','pending') RETURNING id`,[vipAccount.id,vipCustomer.id])).rows[0];
+ const vipOffer=await call('/api/staff/credit/'+vipApp.id+'/underwrite',{token:staffToken,method:'POST',body:{
+  decision:'approved',note:'VIP validado; MSI sin intereses',annualRateBps:0,code:totp(staffSecret)
+ }});
+ assert.equal(vipOffer.status,200);assert.equal(vipOffer.data.msi,true);assert.equal(vipOffer.data.termMonths,120);assert.equal(vipOffer.data.annualRate,'0.00%');
+ const schedule=await db.query('SELECT count(*)::int AS count,max(term_months) AS months,max(annual_rate_bps) AS rate FROM credit_agreements ca JOIN credit_installments ci ON ci.agreement_id=ca.id WHERE ca.id=$1',[vipOffer.data.agreementId]);
+ assert.equal(schedule.rows[0].count,120);assert.equal(schedule.rows[0].months,120);assert.equal(schedule.rows[0].rate,0);
+ const vipNotice=await db.query("SELECT title,body FROM customer_notifications WHERE customer_id=$1 AND notification_type='credit_offer'",[vipCustomer.id]);
+ assert.match(vipNotice.rows[0].title,/120 MSI/);
+});
+
 test('branch can broadcast a maintenance notification with TOTP',async()=>{
  const sent=await call('/api/staff/notifications',{token:staffToken,method:'POST',body:{
   type:'maintenance',title:'Mantenimiento programado',body:'El portal tendrá mantenimiento de prueba en el entorno aislado.',severity:'warning',actionPath:'/app',code:totp(staffSecret)
