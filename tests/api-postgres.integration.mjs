@@ -169,7 +169,7 @@ test('account closure requires a signed notice and disables pending merchant lin
  const detail=await call('/api/closures/'+requested.data.id);assert.equal(detail.status,200);
  const signed=await call('/api/closures/'+requested.data.id+'/sign',{method:'POST',body:{accept:true,code:totp(clientSecret)}});
  assert.equal(signed.status,200);assert.equal(signed.data.already,false);
- assert.ok(new Date(signed.data.effectiveAt).getTime()>Date.now()+6*24*60*60*1000);
+ assert.ok(new Date(signed.data.effective_at).getTime()>Date.now()+6*24*60*60*1000);
  await db.query("UPDATE account_closure_requests SET effective_at=now()-interval '1 minute' WHERE id=$1",[requested.data.id]);
  const cronResponse=await fetch(base+'/api/cron/account-closures',{headers:{authorization:'Bearer '+process.env.CRON_SECRET}});
  const cron=await cronResponse.json();
