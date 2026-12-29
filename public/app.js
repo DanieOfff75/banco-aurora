@@ -1,4 +1,4 @@
-import {code128Svg} from './code128.js';
+import {ean13Svg,ean13Value} from './ean13.js';
 import {configureReceipts} from './receipts.js';
 import {initAuroraContracts} from './contracts.js';
 const $=s=>document.querySelector(s);const $$=s=>Array.from(document.querySelectorAll(s));
@@ -20,6 +20,12 @@ function operationLabel(type){return ({deposit:'Depósito',internal:'Transferenc
 function setCheckoutMethod(method){checkoutMethod=method==='account'?'account':'card';document.querySelectorAll('[data-checkout-method]').forEach(b=>{const active=b.dataset.checkoutMethod===checkoutMethod;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});const pending=!document.querySelector('#checkoutPayMethods')?.hidden;$('#checkoutForm').hidden=!pending||checkoutMethod!=='card';$('#checkoutAccountForm').hidden=!pending||checkoutMethod!=='account';}
 async function api(url,options={}){const r=await fetch('/api'+url,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...options});let d;try{d=await r.json()}catch{d={error:'Respuesta inesperada'}}if(!r.ok)throw Error(d.error||'Ocurrió un error');return d;}
 function notify(s){const x=$('#toast');x.textContent=s;x.classList.add('show');setTimeout(()=>x.classList.remove('show'),5000);}
+let activeNotification=null,pendingTermsContract=null;
+function closeNotification(){const overlay=$('#notificationOverlay');if(overlay)overlay.hidden=true;activeNotification=null;}
+async function markNotificationRead(item){if(!item||item.required)return;try{await api('/notifications/'+encodeURIComponent(item.id)+'/read',{method:'POST',body:'{}'});}catch(e){console.warn('Notification read:',e.message);}}
+function openNotification(item,contract){if(!item)return;activeNotification=item;pendingTermsContract=contract||null;$('#notificationTitle').textContent=item.title;$('#notificationBody').textContent=item.body;$('#notificationDate').textContent=new Date(item.created_at).toLocaleString('es-MX');$('#notificationLater').hidden=!!item.required;$('#notificationAction').textContent=item.notification_type==='contract'?'Leer y firmar contrato →':'Entendido';$('#notificationOverlay').hidden=false;}
+$('#notificationLater').onclick=async()=>{await markNotificationRead(activeNotification);closeNotification();};
+$('#notificationAction').onclick=async()=>{const item=activeNotification,contract=pendingTermsContract;closeNotification();if(item?.notification_type==='contract'&&contract){await contractUI?.open(contract.id);return;}await markNotificationRead(item);if(item?.action_path){const target=new URL(item.action_path,location.origin);const section=target.searchParams.get('section');if(section)showCustomerSection(section);else route('/app');}}
 function showAlert(selector,message){const x=$(selector);x.hidden=false;x.textContent=message;}
 function showView(name){$$('.view').forEach(el=>el.hidden=true);$('#'+name+'View').hidden=false;window.scrollTo(0,0);}
 function showCustomerSection(name){
@@ -32,6 +38,7 @@ function showCustomerSection(name){
  if(name==='credits'){refreshClientCreditApplications();refreshCreditAgreements();refreshCreditCardApplications();}
  if(name==='disputes'){refreshDisputes();refreshDisputeEligible();}
  if(name==='payments')refreshPaymentAgreements();
+  if(name==='profile'){refreshCustomerProfile();refreshCustomerNotifications();}
 }
 $$('.customer-tab').forEach(t=>t.addEventListener('click',()=>showCustomerSection(t.dataset.customerSection)));
 function switchStaffSection(name){
@@ -53,7 +60,7 @@ function render(){const p=location.pathname;if(p==='/recover'){showView('recover
 $('#loginNav').onclick=()=>route('/login');$('#heroLogin').onclick=()=>route('/login');$('#checkoutLogin').onclick=()=>route('/login?returnTo='+encodeURIComponent(location.pathname));$$('[data-route]').forEach(el=>el.onclick=()=>route(el.dataset.route));window.addEventListener('popstate',render);
 function formObject(form){return Object.fromEntries(new FormData(form));}
 function accountCardMarkup(card){
- return '<article class="aurora-account-credential"><div class="aurora-account-credential-brand">✦ BANCO AURORA <span>TARJETÓN INFORMATIVO</span></div><h2>'+escape(card.holder)+'</h2><p>'+escape(card.kind)+' · '+escape(card.accountMasked)+'</p><div class="account-card-meta"><span>Estado: '+escape(card.status)+'</span><span>Moneda: '+escape(card.currency)+'</span><span>Apertura: '+escape(card.openedAt?new Date(card.openedAt).toLocaleDateString('es-MX'):'—')+'</span></div>'+code128Svg(card.reference,{height:44,moduleWidth:1.25})+'<strong class="account-card-reference">'+escape(card.reference)+'</strong><small>'+escape(card.warning)+'</small></article>';
+ return '<article class="aurora-account-credential"><div class="aurora-account-credential-brand">✦ BANCO AURORA <span>TARJETÓN DE CLIENTE · EAN-13</span></div><h2>'+escape(card.holder)+'</h2><p>Número permanente de cliente · '+escape(card.customerNo||'—')+'</p><div class="account-card-meta"><span>Cuenta: '+escape(card.accountMasked)+'</span><span>Estado: '+escape(card.status)+'</span><span>Moneda: '+escape(card.currency)+'</span></div>'+ean13Svg(card.barcodeValue||card.customerNo,{height:52,moduleWidth:1.25})+'<strong class="account-card-reference">'+escape(card.customerNo||'')+'</strong><small>'+escape(card.warning)+'</small></article>';
 }
 let recoveryOcrWorker=null,activeRecovery=null,currentEvidenceFile=null;
 function mountAccessRecovery(){
@@ -140,7 +147,46 @@ $('#recoveryResetForm').onsubmit=async e=>{
 };
 $('#loginForm').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;const btn=form.querySelector('button');btn.disabled=true;$('#loginAlert').hidden=true;try{const u=await api('/login',{method:'POST',body:JSON.stringify({...formObject(form),portal:location.pathname==='/access/admin'?'staff':'client'})});currentRole=u.role;mustChange=u.must_change_password;const next=new URLSearchParams(location.search).get('returnTo');route(u.role==='client'&&/^\/checkout\/[0-9a-f-]{36}$/i.test(next||'')?next:u.role==='staff'?'/access/admin':'/app');form.reset();}catch(ex){showAlert('#loginAlert',ex.message);}finally{btn.disabled=false;}};
 $$('.logout').forEach(el=>el.onclick=async()=>{stopCustomerLiveRefresh();try{await api('/logout',{method:'POST',body:'{}'});}catch{}currentRole=null;route('/');});
-async function refreshCustomer(){try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;$('#customerEmail').textContent=me.email;$('#forcePassword').hidden=!mustChange;$('.customer-menu').hidden=mustChange;$('#transferPanel').hidden=mustChange;$('#historyPanel').hidden=mustChange;$('#accountsPanel').hidden=mustChange;$('#cardsPanel').hidden=mustChange;$('#polarPanel').hidden=mustChange;$('#creditPanel').hidden=mustChange;$('#contractsPanel').hidden=mustChange;$('#disputesPanel').hidden=mustChange;$('#paymentAgreementsPanel').hidden=mustChange;if(mustChange)return;const [accounts,ops]=await Promise.all([api('/accounts'),api('/operations')]);refreshCards();refreshCreditCardStatements();refreshPolarStatus();refreshClientCreditApplications();refreshCreditAgreements();refreshCreditCardApplications();refreshDisputes();refreshDisputeEligible();refreshPaymentAgreements();contractUI?.loadClient().catch(e=>notify(e.message));customerAccounts=accounts;showCustomerSection('accounts');$('#customerAccounts').innerHTML=accounts.map(a=>`<article class="account-tile"><div><small>${escape(a.legal_name)} · ${escape(a.kind)}</small><div class="account-identifier">Cuenta de ventanilla · ${escape(a.branch_account_no)}</div><div class="account-identifier">Cuenta interna · ${escape(a.account_no)}</div><div class="account-identifier">Interbancario Aurora · ${escape(a.interbank_demo_id)}</div><div class="account-identifier">Código de sucursal · ${escape(a.branch_route_demo)}</div><div class="account-identifier">Código internacional de Aurora (compartido) · ${escape(a.bic_demo)}</div>${a.account_credential_requested?'<button type="button" class="subtle" data-account-card="'+escape(a.id)+'">▥ Ver tarjetón informativo</button>':'<small class="account-identifier">Tarjetón no solicitado</small>'}</div><div><small>Saldo disponible · MXN</small><br><strong>${Number(a.balance).toLocaleString('es-MX',{minimumFractionDigits:2})}</strong></div></article>`).join('')||'<p>No se encontraron cuentas</p>';$('#customerAccounts').querySelectorAll('[data-account-card]').forEach(button=>button.onclick=()=>openAccountCard(button.dataset.accountCard,'customerAccountCard'));$('#transferSource').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.account_no)}">${escape(a.account_no)}</option>`).join('');$('#paymentDebitAccount').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.id)}">${escape(a.branch_account_no||a.account_no)}</option>`).join('');$('#customerHistory').innerHTML=ops.map(o=>`<div class="history-item ${o.operation_type==='card_payment'?'history-card-payment':o.operation_type==='cashback'?'history-cashback':''}"><div><strong>${escape(o.description)}</strong><small>${new Date(o.created_at).toLocaleString('es-MX')} · ${escape(operationLabel(o.operation_type))}</small></div><div class="history-actions"><b>${escape(o.amount)}</b>${o.receipt_reference?`<button type="button" class="receipt-history-button" data-receipt="${escape(o.receipt_reference)}">Abrir comprobante</button>`:''}</div></div>`).join('')||'<p>Aún no hay movimientos</p>';$('#customerHistory').querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>receiptUI.open(b.dataset.receipt).catch(e=>notify(e.message)));startCustomerLiveRefresh();}catch(ex){notify(ex.message);}}
+async function refreshCustomer(){
+ try{
+  const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;
+  $('#customerEmail').textContent=me.email;$('#forcePassword').hidden=!mustChange;
+  $('.customer-menu').hidden=mustChange;
+  for(const id of ['transferPanel','historyPanel','accountsPanel','cardsPanel','polarPanel','creditPanel','contractsPanel','disputesPanel','paymentAgreementsPanel','profilePanel'])$('#'+id).hidden=mustChange;
+  if(mustChange)return;
+  const contracts=await contractUI?.loadClient()||[];
+  const [profile,notifications]=await Promise.all([api('/profile'),api('/notifications')]);
+  renderCustomerProfile(profile);renderCustomerNotifications(notifications);
+  const pending=contracts.find(x=>x.version==='AURORA-SIM-2026.3'&&!x.accepted_at);
+  const first=notifications.find(x=>!x.read_at);
+  if(first)openNotification(first,pending);
+  else if(pending)openNotification({id:'terms-'+pending.id,notification_type:'contract',title:'Firma requerida: contrato actualizado',body:'Debes revisar y aceptar la versión vigente del contrato antes de realizar operaciones.',severity:'warning',required:true,created_at:pending.issued_at},pending);
+  const [accounts,ops]=await Promise.all([api('/accounts'),api('/operations')]);
+  refreshCards();refreshCreditCardStatements();refreshPolarStatus();refreshClientCreditApplications();refreshCreditAgreements();refreshCreditCardApplications();refreshDisputes();refreshDisputeEligible();refreshPaymentAgreements();
+  customerAccounts=accounts;showCustomerSection('accounts');
+  $('#customerAccounts').innerHTML=accounts.map(a=>`<article class="account-tile"><div><small>${escape(a.legal_name)} · ${escape(a.kind)}</small><div class="account-identifier customer-number-highlight">No. de cliente · ${escape(a.customer_no)}</div><div class="account-identifier">Cuenta de ventanilla · ${escape(a.branch_account_no)}</div><div class="account-identifier">Cuenta interna · ${escape(a.account_no)}</div><div class="account-identifier">Interbancario Aurora · ${escape(a.interbank_demo_id)}</div><div class="account-identifier">Código de sucursal · ${escape(a.branch_route_demo)}</div><div class="account-identifier">Código internacional Aurora · ${escape(a.bic_demo)}</div>${a.account_credential_requested?'<button type="button" class="subtle" data-account-card="'+escape(a.id)+'">▥ Ver tarjetón EAN-13</button>':'<small class="account-identifier">Tarjetón no solicitado</small>'}</div><div><small>Saldo disponible · MXN</small><br><strong>${Number(a.balance).toLocaleString('es-MX',{minimumFractionDigits:2})}</strong></div></article>`).join('')||'<p>No se encontraron cuentas</p>';
+  $('#customerAccounts').querySelectorAll('[data-account-card]').forEach(button=>button.onclick=()=>openAccountCard(button.dataset.accountCard,'customerAccountCard'));
+  $('#transferSource').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.account_no)}">${escape(a.account_no)}</option>`).join('');
+  $('#paymentDebitAccount').innerHTML=accounts.filter(a=>a.status==='active').map(a=>`<option value="${escape(a.id)}">${escape(a.branch_account_no||a.account_no)}</option>`).join('');
+  $('#customerHistory').innerHTML=ops.map(o=>`<div class="history-item ${o.operation_type==='card_payment'?'history-card-payment':o.operation_type==='cashback'?'history-cashback':''}"><div><strong>${escape(o.description)}</strong><small>${new Date(o.created_at).toLocaleString('es-MX')} · ${escape(operationLabel(o.operation_type))}</small></div><div class="history-actions"><b>${escape(o.amount)}</b>${o.receipt_reference?`<button type="button" class="receipt-history-button" data-receipt="${escape(o.receipt_reference)}">Abrir comprobante</button>`:''}</div></div>`).join('')||'<p>Aún no hay movimientos</p>';
+  $('#customerHistory').querySelectorAll('[data-receipt]').forEach(b=>b.onclick=()=>receiptUI.open(b.dataset.receipt).catch(e=>notify(e.message)));
+  startCustomerLiveRefresh();
+ }catch(ex){notify(ex.message);}
+}
+function renderCustomerProfile(profile){
+ $('#profileCustomerNo').textContent=profile.customer_no||'—';
+ $('#profileScore').textContent=Number(profile.score||5).toFixed(2)+' / 10.00';
+ $('#profileKind').textContent=profile.kind==='business'?'Persona moral':'Persona física';
+ $('#profileEmailForm').elements.email.value=profile.email||'';
+}
+function renderCustomerNotifications(items){
+ const root=$('#customerNotifications');if(!root)return;
+ root.innerHTML=items.length?items.map(n=>`<article class="notification-row ${n.read_at?'is-read':''}"><div><span class="notification-tag ${escape(n.severity)}">${escape(({contract:'CONTRATO',maintenance:'MANTENIMIENTO',credit_offer:'OFERTA',security:'SEGURIDAD',general:'AVISO'})[n.notification_type]||'AVISO')}</span><strong>${escape(n.title)}</strong><p>${escape(n.body)}</p><small>${new Date(n.created_at).toLocaleString('es-MX')}${n.required?' · Requiere atención':''}</small></div>${!n.read_at&&!n.required?'<button type="button" class="subtle" data-notification-read="'+escape(n.id)+'">Marcar leído</button>':''}</article>`).join(''):'<p>No tienes avisos nuevos.</p>';
+ root.querySelectorAll('[data-notification-read]').forEach(b=>b.onclick=async()=>{try{await api('/notifications/'+encodeURIComponent(b.dataset.notificationRead)+'/read',{method:'POST',body:'{}'});await refreshCustomerNotifications();}catch(e){notify(e.message);}});
+}
+async function refreshCustomerProfile(){try{renderCustomerProfile(await api('/profile'));}catch(e){notify(e.message);}}
+async function refreshCustomerNotifications(){try{renderCustomerNotifications(await api('/notifications'));}catch(e){notify(e.message);}}
+
 let customerLiveRefreshTimer=null,customerLiveRefreshBusy=false;
 async function refreshCustomerActivity(){
  if(customerLiveRefreshBusy||currentRole!=='client'||mustChange||location.pathname!=='/app'||document.hidden)return;
