@@ -477,3 +477,11 @@ html[data-theme="light"] .aurora-contract-item small{color:#5f737a}
 .closure-result{padding:14px;border:1px solid #b8d7cd;border-radius:12px;background:#eff8f4}
 .closure-result code{display:block;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;margin-top:10px}
 @media(max-width:700px){.closure-row{grid-template-columns:1fr}}
+
+
+.score-meter{height:7px;width:100%;margin-top:10px;border-radius:20px;overflow:hidden;background:var(--line,#dbe4e5)}
+.score-meter span{display:block;width:50%;height:100%;border-radius:inherit;background:linear-gradient(90deg,#2f7f7b,#c9a45b);transition:width .35s ease}
+#profileScoreCaption{margin-top:6px;font-size:9px!important;letter-spacing:.04em;text-transform:none!important}
+.closure-document{margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--surface,#f4f7f7);font-size:10px;line-height:1.6}
+.closure-document summary{cursor:pointer;font-weight:800;color:var(--ink)}
+.closure-document p{font-size:10px;color:var(--muted);margin:8px 0}
