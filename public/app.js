@@ -221,6 +221,7 @@ function stopCustomerLiveRefresh(){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCustomerActivity()});
 window.addEventListener('focus',refreshCustomerActivity);
 $('#reloadCustomer').onclick=refreshCustomer;
+document.addEventListener('aurora:terms-accepted',()=>refreshCustomer());
 async function refreshCards(){try{
  const cards=await api('/cards'),list=$('#customerCards');customerCardsCache=cards;
  const benefit=c=>Number(c.cashback_bps)>0?'Cashback '+(Number(c.cashback_bps)/100).toLocaleString('es-MX')+'%':Number(c.annual_yield_bps)>0?'Rendimiento '+(Number(c.annual_yield_bps)/100).toLocaleString('es-MX')+'% anual':'Débito virtual';
