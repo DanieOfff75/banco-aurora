@@ -2,7 +2,7 @@
 -- pero nunca tarjetas de débito o crédito personales.
 BEGIN;
 
-CREATE OR REPLACE FUNCTION public.aurora_restrict_business_credit_cards()
+CREATE OR REPLACE FUNCTION public.aurora_restrict_business_cards()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
@@ -14,9 +14,6 @@ BEGIN
   IF TG_TABLE_NAME = 'credit_card_applications' THEN
     target_account := NEW.account_id;
   ELSE
-    IF NEW.card_type IS DISTINCT FROM 'credit' THEN
-      RETURN NEW;
-    END IF;
     target_account := NEW.account_id;
   END IF;
 
