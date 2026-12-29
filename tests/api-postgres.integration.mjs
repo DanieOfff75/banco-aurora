@@ -122,6 +122,8 @@ test('client can sign every active-account contract and unlock account access',a
  }
  const accounts=await call('/api/accounts');assert.equal(accounts.status,200);assert.equal(accounts.data.length,2);
  assert.ok(accounts.data.every(x=>x.customer_no===customerNo));
+ const methods=await db.query('SELECT acceptance_method FROM account_contracts WHERE customer_id=$1',[customerId]);
+ assert.equal(methods.rows.length,2);assert.ok(methods.rows.every(x=>x.acceptance_method==='client_totp'));
 });
 
 test('branch can broadcast a maintenance notification with TOTP',async()=>{
