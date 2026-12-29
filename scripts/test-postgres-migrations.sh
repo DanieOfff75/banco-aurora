@@ -260,6 +260,16 @@ EXPLAIN SELECT e.id,e.dispute_id,d.folio,e.event_type,e.from_status,e.to_status,
  FROM card_dispute_events e JOIN card_disputes d ON d.id=e.dispute_id
  LEFT JOIN users u ON u.id=e.actor_id WHERE d.customer_id=:'customer_id'::uuid
  ORDER BY e.created_at DESC LIMIT 300;
+EXPLAIN SELECT r.id,r.account_id,r.customer_id,r.signed_by,a.status AS account_status
+ FROM account_closure_requests r JOIN accounts a ON a.id=r.account_id
+ WHERE r.status='scheduled' AND r.effective_at<=now()
+ ORDER BY r.effective_at LIMIT 100 FOR UPDATE OF r,a SKIP LOCKED;
+EXPLAIN SELECT COALESCE(sum(p.amount_cents),0)::text AS balance FROM postings p WHERE p.account_id=gen_random_uuid();
+EXPLAIN SELECT COALESCE(sum(ca.outstanding_cents),0)::text AS total FROM credit_agreements ca
+ WHERE ca.account_id=gen_random_uuid() AND ca.status IN ('active','delinquent','restructured');
+EXPLAIN SELECT COALESCE(sum(t.amount_cents),0)::text AS total FROM credit_card_transactions t
+ JOIN virtual_cards vc ON vc.id=t.card_id WHERE vc.account_id=gen_random_uuid() AND vc.card_type='credit';
+EXPLAIN SELECT count(*) FROM payment_agreements WHERE debit_account_id=gen_random_uuid() AND status IN ('active','past_due');
 HISTORY
 
 echo "PostgreSQL migration and schema smoke tests passed."
