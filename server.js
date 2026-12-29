@@ -90,7 +90,10 @@ async function auth(req,res,next){try{const token=cookies(req).aurora_session;if
 function role(which){return (req,res,next)=>req.user.role===which?next():res.status(403).json({error:'Acceso no autorizado'});}
 function guardPassword(req,res,next){
  if(req.user.must_change_password)return res.status(403).json({error:'Actualiza tu contraseña primero'});
- const pathName=req.path||'';
+ // Express exposes the full mounted path here (for example /api/contracts).
+ // Normalize it before applying the mandatory-contract gate so customers can
+ // always reach profile, notifications, and contract acceptance while pending.
+ const pathName=(req.path||'').replace(/^\\/api(?=\\/|$)/,'')||'/';
  const termsExempt=['/contracts','/profile','/notifications','/password','/polar/status','/polar/enroll','/polar/recover','/me','/logout'];
  if(req.user.role!=='client'||termsExempt.some(p=>pathName===p||pathName.startsWith(p+'/'))||(pathName==='/closures'&&req.method==='GET')||(pathName.startsWith('/closures/')&&req.method==='GET'))return next();
  pool.query(`SELECT EXISTS(SELECT 1 FROM accounts a WHERE a.customer_id=$1 AND a.status='active'
