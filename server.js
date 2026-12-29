@@ -169,6 +169,9 @@ app.post('/api/staff/customers',auth,role('staff'),guardPassword,async(req,res)=
     if(normalizedTaxId&&existing.tax_id&&existing.tax_id.toUpperCase()!==normalizedTaxId)fail('El RFC/identificador fiscal no coincide con el expediente existente.',409);
     if(existing.legal_name.trim().toLocaleLowerCase('es-MX')!==String(legalName).trim().toLocaleLowerCase('es-MX'))fail('El nombre no coincide con el expediente existente. Actualiza primero los datos del cliente.',409);
     customer=existing.id;customerNo=existing.customer_no;
+    if((!existing.tax_id&&normalizedTaxId)||existing.contact_email.toLowerCase()!==e){
+     await c.query('UPDATE customers SET tax_id=COALESCE(tax_id,$2),contact_email=$3 WHERE id=$1',[customer,normalizedTaxId,e]);
+    }
     const existingUser=await c.query("SELECT id,email FROM users WHERE customer_id=$1 AND role='client' FOR UPDATE",[customer]);
     if(existingUser.rows[0]){
      if(existingUser.rows[0].email.toLowerCase()!==e)fail('El cliente ya tiene acceso con otro correo. Conserva el correo registrado para vincular la nueva cuenta.',409);
