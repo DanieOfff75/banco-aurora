@@ -177,6 +177,13 @@ function renderCustomerProfile(profile){
  $('#profileCustomerNo').textContent=profile.customer_no||'—';
  const score=Math.max(0,Math.min(10,Number(profile.score||5)));$('#profileScore').textContent=score.toFixed(2)+' / 10.00';$('#profileScoreBar').style.width=(score*10)+'%';$('#profileScoreCaption').textContent=score>=9.6?'VIP Aurora':score>=9?'Perfil sólido':score>=8?'Buen comportamiento':score>=7?'Comportamiento estable':score>=6?'En desarrollo':'Score inicial';
  $('#profileKind').textContent=profile.kind==='business'?'Persona moral':'Persona física';
+ const months=$('#creditApplyForm select[name="months"]'),vip=profile.kind==='personal'&&score>=9.6;
+ if(months){
+  let option=months.querySelector('option[value="120"]');
+  if(vip&&!option){option=document.createElement('option');option.value='120';option.textContent='120 meses · 120 MSI VIP Aurora';months.append(option);}
+  if(!vip&&option){if(option.selected)months.value='60';option.remove();}
+ }
+ const vipNotice=$('#creditVipNotice');if(vipNotice)vipNotice.hidden=!vip;
  $('#profileEmailForm').elements.email.value=profile.email||'';
 }
 function renderCustomerNotifications(items){
