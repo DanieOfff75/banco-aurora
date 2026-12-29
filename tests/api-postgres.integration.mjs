@@ -181,6 +181,25 @@ test('credit applications enforce VIP 120 MSI and notify approved offers',async(
  assert.equal(nearVip.status,422);
 });
 
+test('business customer credit limit scales with declared free cash flow',async()=>{
+ const contracts=await call('/api/contracts',{token:businessToken});
+ assert.equal(contracts.status,200);assert.equal(contracts.data.length,1);
+ const signed=await call('/api/contracts/'+contracts.data[0].id+'/accept',{token:businessToken,method:'POST',body:{accept:true,code:totp(businessSecret)}});
+ assert.equal(signed.status,200);
+ const application=await call('/api/credit/applications',{token:businessToken,method:'POST',body:{
+  amount:'10000000.00',months:60,monthlyIncome:'1000000.00',monthlyExpenses:'200000.00',
+  existingDebt:'100000.00',employmentType:'business_owner',employmentMonths:120,
+  purpose:'Expansión operativa y capital de trabajo del negocio'
+ }});
+ assert.equal(application.status,201);assert.equal(application.data.customer_type,'business');
+ const approved=await call('/api/staff/credit/'+application.data.id+'/underwrite',{token:staffToken,method:'POST',body:{
+  decision:'approved',note:'Flujo empresarial y capacidad revisados',annualRateBps:2400,code:totp(staffSecret)
+ }});
+ assert.equal(approved.status,200);assert.equal(approved.data.status,'approved');
+ const row=await db.query('SELECT customer_type,requested_cents FROM credit_applications WHERE id=$1',[application.data.id]);
+ assert.equal(row.rows[0].customer_type,'business');assert.equal(row.rows[0].requested_cents,'1000000000');
+});
+
 test('branch can broadcast a maintenance notification with TOTP',async()=>{
  const sent=await call('/api/staff/notifications',{token:staffToken,method:'POST',body:{
   type:'maintenance',title:'Mantenimiento programado',body:'El portal tendrá mantenimiento de prueba en el entorno aislado.',severity:'warning',actionPath:'/app',code:totp(staffSecret)
