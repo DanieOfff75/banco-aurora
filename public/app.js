@@ -184,6 +184,7 @@ function renderCustomerProfile(profile){
   if(!vip&&option){if(option.selected)months.value='60';option.remove();}
  }
  const vipNotice=$('#creditVipNotice');if(vipNotice)vipNotice.hidden=!vip;
+ const personalCards=$('#personalCardServices');if(personalCards)personalCards.hidden=profile.kind!=='personal';
  $('#profileEmailForm').elements.email.value=profile.email||'';
 }
 function renderCustomerNotifications(items){
