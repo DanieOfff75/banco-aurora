@@ -545,7 +545,29 @@ async function loadDepositCustomer(){
   const active=data.accounts.filter(a=>a.status==='active');
   if(!active.length)throw Error('El cliente no tiene cuentas activas donde recibir depósitos.');
   input.value=customerNo;
-  select.innerHTML='<option value="">Selecciona la cuenta destino</option>'+active.map(a=>'<option value="'+escape(a.id)+'">'+escape(a.branch_account_no)+' · '+escape(a.kind)+' · $'async function refreshCheckout(){
+  select.innerHTML='<option value="">Selecciona la cuenta destino</option>'+active.map(a=>'<option value="'+escape(a.id)+'">'+escape(a.branch_account_no)+' · '+escape(a.kind)+' · saldo '+escape(a.balance)+'</option>').join('');
+  picker.hidden=false;select.required=true;
+  hint.textContent=active.length===1?'Se encontró una cuenta activa. Confirma que sea la cuenta solicitada.':'Se encontraron '+active.length+' cuentas activas. Es obligatorio elegir la cuenta destino antes de depositar.';
+  if(active.length>1)select.focus();
+ }catch(ex){picker.hidden=true;select.innerHTML='';hint.textContent=ex.message;throw ex;}
+ finally{button.disabled=false;}
+}
+$('#depositCustomerLookup').onclick=()=>loadDepositCustomer().catch(e=>notify(e.message));
+$('#depositCustomerNo').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();loadDepositCustomer().catch(x=>notify(x.message));}});
+$('#depositForm').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button[type="submit"]');
+ if(!$('#depositAccountId').value){notify('Consulta el cliente y selecciona la cuenta destino.');return;}
+ btn.disabled=true;
+ try{
+  const r=await api('/staff/deposit',{method:'POST',body:JSON.stringify({...formObject(form),key:key()})});
+  form.reset();$('#depositAccountPicker').hidden=true;$('#depositAccountId').required=false;
+  $('#depositAccountHint').textContent='Consulta nuevamente el expediente para otro depósito.';
+  await refreshStaff();
+  await showReceipt(r.reference,r.institutionalCashDeposit?'Depósito institucional ITHLA confirmado':'Depósito exitoso');
+ }catch(ex){notify(ex.message);}finally{btn.disabled=false;}
+};
+
+async function refreshCheckout(){
  const id=location.pathname.split('/')[2];
  $('#checkoutResult').textContent='';
  try{
