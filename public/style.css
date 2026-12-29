@@ -462,3 +462,18 @@ html[data-theme="light"] .aurora-contract-item small{color:#5f737a}
  .notification-row{flex-direction:column}
 }
 @media(prefers-reduced-motion:reduce){.notification-dialog{animation:none}}
+
+
+/* Account closure request workflow */
+.closure-list{display:grid;gap:11px;margin-top:13px}
+.closure-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,.8fr);gap:16px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel,#fff)}
+.closure-row>div>strong,.closure-row>div>small{display:block}
+.closure-row>div>strong{font-size:13px;margin:6px 0}
+.closure-row>div>small,.closure-row>div>p{font-size:10px;color:var(--muted);line-height:1.6}
+.closure-sign-form{display:grid;gap:9px;padding:12px;border-radius:11px;background:var(--surface,#f4f7f7)}
+.closure-sign-form label{display:grid;gap:6px;font-size:10px;color:var(--ink)}
+.closure-sign-form label:first-child{display:flex;align-items:flex-start}
+.closure-sign-form input:not([type=checkbox]){padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#fff);color:var(--ink)}
+.closure-result{padding:14px;border:1px solid #b8d7cd;border-radius:12px;background:#eff8f4}
+.closure-result code{display:block;max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;margin-top:10px}
+@media(max-width:700px){.closure-row{grid-template-columns:1fr}}
