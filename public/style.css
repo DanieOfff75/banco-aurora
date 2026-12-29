@@ -414,3 +414,51 @@ html[data-theme="light"] .aurora-contract-item small{color:#5f737a}
  .portal-content{gap:14px}
  .portal-content>.panel,.portal-content>section.panel{padding:18px}
 }
+
+
+/* Aurora 2026.3 · profile, notification inbox and branch dossier */
+.profile-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.profile-summary>div{padding:17px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,var(--panel,#fff),var(--surface,#f5f8f8));min-width:0}
+.profile-summary small,.profile-summary strong{display:block}
+.profile-summary small{font-size:10px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase}
+.profile-summary strong{font-size:clamp(16px,2vw,22px);margin-top:8px;overflow-wrap:anywhere;color:var(--ink)}
+.customer-number-highlight{font-weight:900;color:#f5d58e!important;font-size:13px;letter-spacing:.08em}
+.profile-security-link{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:16px;font-size:12px;font-weight:750}
+.notification-list{display:grid;gap:10px;margin-top:14px}
+.notification-row{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:15px;border:1px solid var(--line);border-radius:13px;background:var(--panel,#fff)}
+.notification-row.is-read{opacity:.68}
+.notification-row strong,.notification-row p,.notification-row small{display:block}
+.notification-row strong{font-size:13px;margin:7px 0}
+.notification-row p{font-size:11px;line-height:1.65;color:var(--muted);margin:0 0 8px;white-space:pre-wrap}
+.notification-row small{font-size:10px;color:var(--muted)}
+.notification-tag{display:inline-flex;padding:4px 8px;border-radius:30px;background:#e9f1f4;color:#35515e;font-size:9px;font-weight:900;letter-spacing:.09em}
+.notification-tag.warning{background:#fff2d8;color:#8b5a14}.notification-tag.critical{background:#fde7e7;color:#9b2c2c}.notification-tag.success{background:#e0f4eb;color:#17694d}
+.notification-overlay{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:20px;background:rgba(4,13,26,.76);backdrop-filter:blur(14px)}
+.notification-overlay[hidden]{display:none!important}
+.notification-dialog{width:min(560px,100%);padding:clamp(23px,5vw,38px);border-radius:24px;border:1px solid #d8e8e6;background:linear-gradient(145deg,#fff,#f2f8f7);color:#173548;box-shadow:0 30px 100px #0005;animation:notification-arrive .28s ease-out}
+.notification-dialog h2{font-size:clamp(23px,4vw,32px);letter-spacing:-.04em;margin:14px 0}
+.notification-dialog p{font-size:14px;line-height:1.8;color:#526d78;white-space:pre-wrap}
+.notification-dialog>small{font-size:10px;color:#78909a}
+.notification-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-top:24px}
+@keyframes notification-arrive{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
+.customer-file{margin-top:18px;display:grid;gap:15px}
+.customer-file>header{padding:22px;border-radius:17px;background:linear-gradient(125deg,#0c263b,#145d60 58%,#3c4776);color:#fff}
+.customer-file>header h3{font-size:24px;color:#fff;margin:10px 0}
+.customer-file>header strong{display:block;color:#f3d89d;letter-spacing:.08em;font-size:13px}
+.customer-file>header p,.customer-file>header small{color:#d2e7e5;font-size:11px}
+.history-file-section{padding:17px;border:1px solid var(--line);border-radius:15px;background:var(--panel,#fff)}
+.history-file-section h4{display:flex;justify-content:space-between;align-items:center;font-size:14px;margin:0 0 10px}
+.history-file-section h4 span{font-size:10px;color:var(--muted);background:var(--surface,#f4f7f7);padding:4px 8px;border-radius:20px}
+.history-file-row{padding:11px 0;border-top:1px solid var(--line);display:grid;gap:4px}
+.history-file-row b{font-size:12px;color:var(--ink)}
+.history-file-row span,.history-file-row small{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+#staffCustomerHistory{max-height:72vh;overflow:auto}
+#depositAccountPicker[hidden]{display:none!important}
+.aurora-account-credential svg{max-width:100%;height:auto}
+@media(max-width:700px){
+ .profile-summary{grid-template-columns:1fr}
+ .profile-security-link{align-items:flex-start;flex-direction:column}
+ .notification-dialog{border-radius:18px}
+ .notification-row{flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){.notification-dialog{animation:none}}
