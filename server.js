@@ -12,7 +12,8 @@ import {registerServicing} from './lib/servicing.js';
 import {registerCreditOffers} from './lib/credit-offers.js';
 import {registerPolar,verifyPolarCode} from './lib/polar.js';
 import {issueCard} from './lib/products.js';
-import {issueContract,registerContracts} from './lib/contracts.js';
+import {issueContract,registerContracts,CONTRACT_VERSION} from './lib/contracts.js';
+import {registerCustomerPortal} from './lib/customer-portal.js';
 const {Pool}=pg;
 // Preview environments may intentionally omit DATABASE_URL to avoid sharing production data.
 const databaseConfigured=Boolean(process.env.DATABASE_URL);
@@ -86,7 +87,16 @@ async function auth(req,res,next){try{const token=cookies(req).aurora_session;if
  const {rows}=await pool.query('SELECT u.id,u.email,u.role,u.customer_id,u.totp_secret,u.polar_pin_hash,u.must_change_password FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()',[sha256(token)]);
  if(!rows[0])return res.status(401).json({error:'Sesión vencida'});req.user=rows[0];next();}catch(e){err(res,e);}}
 function role(which){return (req,res,next)=>req.user.role===which?next():res.status(403).json({error:'Acceso no autorizado'});}
-function guardPassword(req,res,next){if(req.user.must_change_password)return res.status(403).json({error:'Actualiza tu contraseña primero'});next();}
+function guardPassword(req,res,next){
+ if(req.user.must_change_password)return res.status(403).json({error:'Actualiza tu contraseña primero'});
+ const pathName=req.path||'';
+ const termsExempt=['/contracts','/profile','/notifications','/password','/polar/status','/polar/enroll','/polar/recover','/me','/logout'];
+ if(req.user.role!=='client'||termsExempt.some(p=>pathName===p||pathName.startsWith(p+'/')))return next();
+ pool.query(`SELECT EXISTS(SELECT 1 FROM accounts a WHERE a.customer_id=$1 AND a.status='active'
+  AND NOT EXISTS(SELECT 1 FROM account_contracts d WHERE d.account_id=a.id AND d.version=$2 AND d.accepted_at IS NOT NULL)) AS pending`,[req.user.customer_id,CONTRACT_VERSION])
+ .then(r=>r.rows[0]?.pending?res.status(428).json({error:'Debes revisar y aceptar el contrato actualizado para continuar'}):next())
+ .catch(e=>err(res,e));
+}
 async function tx(fn){const c=await pool.connect();try{await c.query('BEGIN');const r=await fn(c);await c.query('COMMIT');return r;}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
 const m=centsToMoney;
 app.post('/api/login',throttle,async(req,res)=>{try{
@@ -114,7 +124,7 @@ app.get('/api/accounts',auth,guardPassword,async(req,res)=>{try{
  `SELECT a.id,a.account_no,a.branch_account_no,a.interbank_demo_id,a.bic_demo,a.branch_route_demo,a.kind,a.status,a.currency,c.legal_name,c.customer_no,COALESCE((d.document_json->'accountCredential'->>'requested')::boolean,false) account_credential_requested,COALESCE(sum(p.amount_cents),0)::text balance FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN LATERAL (SELECT document_json FROM account_contracts WHERE account_id=a.id ORDER BY issued_at DESC LIMIT 1) d ON true LEFT JOIN postings p ON p.account_id=a.id GROUP BY a.id,c.legal_name,c.customer_no,d.document_json ORDER BY a.created_at DESC LIMIT 100`;
  const r=await pool.query(query,customer?[customer]:[]);res.json(r.rows.map(x=>({...x,balance:m(x.balance)})));
  }catch(e){err(res,e);}});
-function accountCredentialView(row){if(!row.credential_reference)fail('La cuenta existe, pero aún no tiene tarjetón emitido. Usa “Generar tarjetón para cuenta existente”.',409);return {reference:row.credential_reference,holder:row.legal_name,kind:row.kind,status:row.status,currency:row.currency,accountMasked:'•••• '+String(row.account_no||'').slice(-4),openedAt:row.created_at,warning:'Documento informativo. No acredita identidad ni autoriza operaciones.'};}
+function accountCredentialView(row){if(!row.credential_reference)fail('La cuenta existe, pero aún no tiene tarjetón emitido. Usa “Generar tarjetón para cuenta existente”.',409);return {reference:row.credential_reference,holder:row.legal_name,customerNo:row.customer_no,barcodeValue:row.customer_no,kind:row.kind,status:row.status,currency:row.currency,accountMasked:'•••• '+String(row.account_no||'').slice(-4),openedAt:row.created_at,warning:'Documento informativo. El EAN-13 identifica al cliente; no acredita identidad ni autoriza operaciones. Ventanilla debe seleccionar una cuenta activa.'};}
 app.post('/api/staff/account-card/issue',auth,role('staff'),guardPassword,async(req,res)=>{try{
  const accountNo=String(req.body?.accountNo||'').trim(),code=String(req.body?.code||'');
  if(accountNo.length<8||accountNo.length>32||!/^\d{6}$/.test(code))fail('Cuenta o código de autenticador inválidos',422);
@@ -130,7 +140,7 @@ app.post('/api/staff/account-card/lookup',auth,role('staff'),guardPassword,async
  if(barcode){where='a.id=$1';args=[barcode[1]];}
  else if(/^[0-9]{8,24}$/.test(reference)){where='(a.account_no=$1 OR a.branch_account_no=$1)';args=[reference];}
  else fail('Escanea el código AUR-A o captura el número de cuenta',422);
- const r=await pool.query('SELECT a.id,a.account_no,a.kind,a.status,a.currency,a.created_at,c.legal_name,ac.reference AS credential_reference FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN public.account_credentials ac ON ac.account_id=a.id WHERE '+where+' LIMIT 1',args);
+ const r=await pool.query('SELECT a.id,a.account_no,a.kind,a.status,a.currency,a.created_at,c.legal_name,c.customer_no,ac.reference AS credential_reference FROM accounts a JOIN customers c ON c.id=a.customer_id LEFT JOIN public.account_credentials ac ON ac.account_id=a.id WHERE '+where+' LIMIT 1',args);
  if(!r.rows[0])fail('No se encontró la cuenta',404);
  res.setHeader('Cache-Control','no-store');res.json(accountCredentialView(r.rows[0]));
  }catch(e){err(res,e);}});
@@ -218,7 +228,10 @@ async function move(c,{actor,kind,amount,from,to,description,destination,key}){
  await c.query('INSERT INTO audit_events(actor_id,action,target_id) VALUES($1,$2,$3)',[actor,kind,id]);return {operationId:id,reference:op.rows[0].receipt_reference,repeat:false};
 }
 app.post('/api/staff/deposit',auth,role('staff'),guardPassword,async(req,res)=>{try{
- const a=await pool.query('SELECT id FROM accounts WHERE account_no=$1 OR branch_account_no=$1 OR interbank_demo_id=$1',[req.body?.accountNo]);if(!a.rows[0])fail('Cuenta no encontrada');
+ const accountId=String(req.body?.accountId||'');
+ const a=accountId?await pool.query("SELECT a.id,c.customer_no FROM accounts a JOIN customers c ON c.id=a.customer_id WHERE a.id=$1 AND a.status='active'",[accountId]):await pool.query("SELECT a.id,c.customer_no FROM accounts a JOIN customers c ON c.id=a.customer_id WHERE (a.account_no=$1 OR a.branch_account_no=$1 OR a.interbank_demo_id=$1) AND a.status='active'",[req.body?.accountNo]);
+ if(!a.rows[0])fail('Selecciona una cuenta activa del cliente',404);
+ if(req.body?.customerNo&&req.body.customerNo!==a.rows[0].customer_no)fail('La cuenta seleccionada no pertenece al número de cliente escaneado',403);
  const amount=parseCents(req.body?.amount);const key=String(req.body?.key||'');if(!/^[a-zA-Z0-9_-]{12,80}$/.test(key))fail('Identificador de operación inválido');
  const isInstitutional=req.body?.purpose==='ithla_cash_transfer';
  if(isInstitutional&&!verifyTotp(req.user.totp_secret,String(req.body?.code||'')))fail('Para depósitos de caja ITHLA se requiere el autenticador de sucursal',403);
@@ -425,6 +438,7 @@ app.post('/api/recover-access',throttle,async(req,res)=>{try{
  }catch(e){err(res,e);}});
 registerPolar({app,pool,auth,guardPassword,throttle});
 registerContracts({app,pool,auth,guardPassword,role,tx,throttle,verifyPolarCode});
+ registerCustomerPortal({app,pool,auth,guardPassword,role,tx,verifyTotp});
 registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move,verifyPolarCode,throttle});
 registerServicing({app,pool,auth,guardPassword,role,tx,verifyTotp,verifyPolarCode});
 registerCreditOffers({app,pool,auth,guardPassword,role,tx,verifyTotp,verifyPolarCode});
