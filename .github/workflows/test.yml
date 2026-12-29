@@ -24,5 +24,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: for file in server.js crypto.js lib/*.js public/*.js; do node --check "$file"; done
       - name: Run tests
         run: npm test
