@@ -14,6 +14,7 @@ import {registerPolar,verifyPolarCode} from './lib/polar.js';
 import {issueCard} from './lib/products.js';
 import {issueContract,registerContracts,CONTRACT_VERSION} from './lib/contracts.js';
 import {registerCustomerPortal} from './lib/customer-portal.js';
+import {registerAccountClosures} from './lib/account-closures.js';
 const {Pool}=pg;
 // Preview environments may intentionally omit DATABASE_URL to avoid sharing production data.
 const databaseConfigured=Boolean(process.env.DATABASE_URL);
@@ -439,6 +440,7 @@ app.post('/api/recover-access',throttle,async(req,res)=>{try{
 registerPolar({app,pool,auth,guardPassword,throttle});
 registerContracts({app,pool,auth,guardPassword,role,tx,throttle,verifyPolarCode});
  registerCustomerPortal({app,pool,auth,guardPassword,role,tx,verifyTotp});
+ registerAccountClosures({app,pool,auth,guardPassword,role,tx,verifyTotp});
 registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move,verifyPolarCode,throttle});
 registerServicing({app,pool,auth,guardPassword,role,tx,verifyTotp,verifyPolarCode});
 registerCreditOffers({app,pool,auth,guardPassword,role,tx,verifyTotp,verifyPolarCode});
