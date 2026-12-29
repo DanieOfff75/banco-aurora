@@ -21,7 +21,7 @@ async function makeSession(userId){
  await db.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 hour')",[userId,hash]);
  return token;
 }
-let server,base,clientToken,staffToken,customerNo,customerId,accountIds=[],clientSecret,staffSecret,clientPassword,cardNumber,merchantToken,merchantRef,merchantIntentId,merchantLinkId,pendingIntentId;
+let server,base,clientToken,staffToken,businessToken,customerNo,customerId,businessCustomerId,businessAccountId,accountIds=[],clientSecret,staffSecret,businessSecret,clientPassword,cardNumber,merchantToken,merchantRef,merchantIntentId,merchantLinkId,pendingIntentId;
 let depositKey;
 
 before(async()=>{
@@ -44,6 +44,17 @@ before(async()=>{
   [staffEmail,staffSecret])).rows[0];
  clientToken=await makeSession(client.id);
  staffToken=await makeSession(staff.id);
+
+ businessSecret=randomBytes(20).toString('hex');
+ const businessEmail='ci-business-'+randomUUID()+'@example.test';
+ const business=(await db.query("INSERT INTO customers(kind,legal_name,tax_id,contact_email) VALUES('business','Aurora CI Business Borrower',$1,$2) RETURNING id",
+  ['CI-BIZ-'+randomUUID().slice(0,8),businessEmail])).rows[0];
+ businessCustomerId=business.id;
+ const businessUser=(await db.query("INSERT INTO users(email,password_hash,role,customer_id,totp_secret,must_change_password) VALUES($1,'ci-hash','client',$2,$3,false) RETURNING id",
+  [businessEmail,businessCustomerId,businessSecret])).rows[0];
+ businessToken=await makeSession(businessUser.id);
+ businessAccountId=(await db.query("INSERT INTO accounts(customer_id,account_no,kind) VALUES($1,$2,'business') RETURNING id",
+  [businessCustomerId,'CI-BIZ-'+randomUUID()])).rows[0].id;
 
  for(const [kind,label] of [['checking','A'],['savings','B']]){
   const a=(await db.query("INSERT INTO accounts(customer_id,account_no,kind) VALUES($1,$2,$3) RETURNING id",
