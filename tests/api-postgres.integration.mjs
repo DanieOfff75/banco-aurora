@@ -19,7 +19,7 @@ async function makeSession(userId){
  await db.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 hour')",[userId,hash]);
  return token;
 }
-let server,base,clientToken,staffToken,customerNo,customerId,accountIds=[],clientSecret;
+let server,base,clientToken,staffToken,customerNo,customerId,accountIds=[],clientSecret,cardNumber;
 let depositKey;
 
 before(async()=>{
@@ -47,6 +47,8 @@ before(async()=>{
    [customerId,'CI-'+label+'-'+randomUUID(),kind])).rows[0];
   accountIds.push(a.id);
  }
+ cardNumber='9999'+String((await db.query("SELECT nextval('public.aurora_branch_account_seq') AS n")).rows[0].n).padStart(12,'0');
+ await db.query("INSERT INTO virtual_cards(account_id,card_number,expires_month,expires_year,product_code,card_type) VALUES($1,$2,12,2035,'base','debit')",[accountIds[0],cardNumber]);
 });
 
 after(async()=>{
@@ -90,6 +92,8 @@ test('branch staff can read the complete customer dossier',async()=>{
  assert.equal(history.status,200);
  assert.equal(history.data.customer.customer_no,customerNo);
  assert.equal(history.data.accounts.length,2);
+ assert.equal(history.data.cards.length,1);assert.equal(history.data.cards[0].last4,cardNumber.slice(-4));
+ assert.ok(!JSON.stringify(history.data).includes(cardNumber),'dossier must never expose a full card number');
  for(const key of ['cards','contracts','operations','creditApplications','creditCardApplications','creditAgreements','notifications','installments','creditCardStatements','creditCardTransactions','disputes','paymentAgreements','auditTrail','closures','disputeEvents'])
   assert.ok(Array.isArray(history.data[key]),'missing dossier section '+key);
 });
