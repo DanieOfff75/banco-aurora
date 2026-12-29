@@ -592,7 +592,6 @@ render();
 (async()=>{try{const me=await api('/me');currentRole=me.role;mustChange=me.must_change_password;}catch{}render();})();
 +escape(a.balance)+'</option>').join('');
   picker.hidden=false;select.required=true;
-  if(active.length===1)select.value=active[0].id;
   hint.textContent=active.length===1?'Se encontró una cuenta activa. Confirma que sea la cuenta solicitada.':'Se encontraron '+active.length+' cuentas activas. Es obligatorio elegir la cuenta destino antes de depositar.';
   if(active.length>1)select.focus();
  }catch(ex){picker.hidden=true;select.innerHTML='';hint.textContent=ex.message;throw ex;}
