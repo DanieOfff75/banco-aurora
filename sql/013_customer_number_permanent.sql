@@ -43,12 +43,8 @@ SET search_path = public, pg_temp
 AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    IF NEW.customer_no IS NULL OR NEW.customer_no = '' THEN
-      NEW.customer_no := public.aurora_generate_customer_no();
-    ELSIF NEW.customer_no !~ '^[0-9]{12}$' THEN
-      RAISE EXCEPTION 'El número de cliente debe contener exactamente 12 dígitos'
-        USING ERRCODE = 'check_violation';
-    END IF;
+    -- Nunca aceptar un número elegido por el cliente o por el frontend.
+    NEW.customer_no := public.aurora_generate_customer_no();
     RETURN NEW;
   END IF;
 
