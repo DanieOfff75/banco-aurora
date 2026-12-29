@@ -21,6 +21,10 @@ DECLARE
   candidate varchar(12);
   random_value bigint;
 BEGIN
+  -- Serializa la asignación para que dos transacciones no puedan elegir
+  -- el mismo número tras comprobar NOT EXISTS.
+  PERFORM pg_advisory_xact_lock(hashtextextended('aurora.customer_no.generator', 0));
+
   LOOP
     -- gen_random_uuid() usa un generador aleatorio del servidor.
     -- Se extraen 60 bits y se convierten a un identificador decimal de 12 dígitos.
@@ -79,9 +83,26 @@ WHERE customer_no IS NULL OR customer_no = '';
 ALTER TABLE public.customers
   ALTER COLUMN customer_no SET NOT NULL;
 
-ALTER TABLE public.customers
-  ADD CONSTRAINT customers_customer_no_format_chk
-  CHECK (customer_no ~ '^[0-9]{12}$');
+DO $
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conrelid = 'public.customers'::regclass
+      AND conname = 'customers_customer_no_format_chk'
+  ) THEN
+    ALTER TABLE public.customers
+      ADD CONSTRAINT customers_customer_no_format_chk
+      CHECK (customer_no ~ '^[0-9]{12}
+
+COMMENT ON COLUMN public.customers.customer_no IS
+  'Identificador permanente de 12 dígitos por cliente; no cambia al cerrar o abrir cuentas.';
+
+COMMIT;
+);
+  END IF;
+END;
+$;
 
 COMMENT ON COLUMN public.customers.customer_no IS
   'Identificador permanente de 12 dígitos por cliente; no cambia al cerrar o abrir cuentas.';
