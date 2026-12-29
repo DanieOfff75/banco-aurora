@@ -127,6 +127,9 @@ BEGIN
     NULL;
   END;
 
+  INSERT INTO public.credit_applications(account_id,customer_id,requested_cents,term_months,customer_type,score_at_application,note)
+  VALUES(business_account,business_customer,10000,12,'business',5.00,'CI-SCORE-IDEMPOTENCE');
+
   INSERT INTO public.merchant_links(merchant_key,display_name,destination_account_id,status)
   VALUES('CI-'||replace(gen_random_uuid()::text,'-',''),'Aurora CI Merchant',business_account,'active')
   RETURNING id INTO merchant_id;
@@ -271,5 +274,16 @@ EXPLAIN SELECT COALESCE(sum(t.amount_cents),0)::text AS total FROM credit_card_t
  JOIN virtual_cards vc ON vc.id=t.card_id WHERE vc.account_id=gen_random_uuid() AND vc.card_type='credit';
 EXPLAIN SELECT count(*) FROM payment_agreements WHERE debit_account_id=gen_random_uuid() AND status IN ('active','past_due');
 HISTORY
+
+# Re-running the score migration must not divide already-normalized values again.
+score_before=$(psql "$DATABASE_URL" -Atqc "SELECT score_at_application::text FROM public.credit_applications WHERE note='CI-SCORE-IDEMPOTENCE' ORDER BY created_at DESC LIMIT 1")
+minimum_before=$(psql "$DATABASE_URL" -Atqc "SELECT max(min_score)::text FROM public.card_products")
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f sql/015_score_scale_0_10.sql
+score_after=$(psql "$DATABASE_URL" -Atqc "SELECT score_at_application::text FROM public.credit_applications WHERE note='CI-SCORE-IDEMPOTENCE' ORDER BY created_at DESC LIMIT 1")
+minimum_after=$(psql "$DATABASE_URL" -Atqc "SELECT max(min_score)::text FROM public.card_products")
+if [[ "$score_before" != "$score_after" || "$minimum_before" != "$minimum_after" ]]; then
+  echo "Score migration is not idempotent: score $score_before -> $score_after; minimum $minimum_before -> $minimum_after" >&2
+  exit 1
+fi
 
 echo "PostgreSQL migration and schema smoke tests passed."
