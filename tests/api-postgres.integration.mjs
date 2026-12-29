@@ -217,6 +217,30 @@ test('branch can broadcast a maintenance notification with TOTP',async()=>{
  assert.ok(inbox.data.some(x=>x.notification_type==='maintenance'&&x.title==='Mantenimiento programado'));
 });
 
+test('client can freeze and securely unfreeze only their own card',async()=>{
+ const found=await db.query('SELECT id FROM virtual_cards WHERE card_number=$1',[cardNumber]);
+ const cardId=found.rows[0].id;
+ const frozen=await call('/api/cards/'+cardId+'/status',{method:'PATCH',body:{status:'frozen'}});
+ assert.equal(frozen.status,200);assert.equal(frozen.data.status,'frozen');
+ const reveal=await call('/api/cards/'+cardId+'/reveal',{method:'POST',body:{code:totp(clientSecret)}});
+ assert.equal(reveal.status,404);
+ const denied=await call('/api/cards/'+cardId+'/status',{method:'PATCH',body:{status:'active',code:'000000'}});
+ assert.equal(denied.status,403);
+ const restored=await call('/api/cards/'+cardId+'/status',{method:'PATCH',body:{status:'active',code:totp(clientSecret)}});
+ assert.equal(restored.status,200);assert.equal(restored.data.status,'active');
+ const foreign=await call('/api/cards/'+cardId+'/status',{token:businessToken,method:'PATCH',body:{status:'frozen'}});
+ assert.equal(foreign.status,404);
+});
+
+test('branch customer search resolves the permanent number and name',async()=>{
+ const byNumber=await call('/api/staff/customers/search',{token:staffToken,method:'POST',body:{identifier:customerNo}});
+ assert.equal(byNumber.status,200);assert.equal(byNumber.data[0].customer_no,customerNo);
+ const byName=await call('/api/staff/customers/search',{token:staffToken,method:'POST',body:{identifier:'Aurora API CI'}});
+ assert.equal(byName.status,200);assert.ok(byName.data.some(x=>x.customer_no===customerNo));
+ const invalid=await call('/api/staff/customers/search',{token:staffToken,method:'POST',body:{identifier:'1234567890123'}});
+ assert.equal(invalid.status,422);
+});
+
 test('branch staff can read the complete customer dossier',async()=>{
  const history=await call('/api/staff/customers/'+customerNo+'/history',{token:staffToken});
  assert.equal(history.status,200);
