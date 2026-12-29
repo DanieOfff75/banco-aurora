@@ -14,6 +14,8 @@
 - Rechazo de solicitudes de tarjeta personal para persona moral.
 - Reintento de un link Jaguar vencido; un cobro autorizado no se reinicia y un importe distinto no altera la referencia original.
 - Parseo de las consultas SQL de historial de sucursal contra PostgreSQL real efímero.
+- Pruebas HTTP autenticadas contra el servidor real y PostgreSQL efímero: acceso al perfil y contratos pendientes, firma TOTP de todas las cuentas activas, desbloqueo de operaciones, lectura del expediente completo, ocultamiento del PAN, depósito con cuenta explícita, rechazo de cuenta ajena e idempotencia.
+- API de convenio Jaguar: creación de intención, renovación tras expirar, conservación de intención autorizada y rechazo de referencia con importe distinto.
 - Política de cierre: saldo, deuda, acuerdos programados.
 - Normalización de rutas exentas para que el titular pueda leer y firmar el contrato actualizado.
 
