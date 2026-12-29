@@ -2,7 +2,7 @@
 -- pero nunca tarjetas de débito o crédito personales.
 BEGIN;
 
-CREATE OR REPLACE FUNCTION public.aurora_restrict_business_cards()
+CREATE OR REPLACE FUNCTION public.aurora_restrict_business_credit_cards()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, public, pg_temp
