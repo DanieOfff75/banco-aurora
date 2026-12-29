@@ -14,13 +14,14 @@ import {registerPolar,verifyPolarCode} from './lib/polar.js';
 import {issueCard} from './lib/products.js';
 import {issueContract,registerContracts} from './lib/contracts.js';
 const {Pool}=pg;
-if(!process.env.DATABASE_URL)throw new Error('Configura DATABASE_URL antes de iniciar');
-const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSL==='true'?{rejectUnauthorized:true}:undefined,max:10});
+// Preview environments may intentionally omit DATABASE_URL to avoid sharing production data.
+const databaseConfigured=Boolean(process.env.DATABASE_URL);
+const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSL==='true'?{rejectUnauthorized:true}:undefined,max:databaseConfigured?10:1,connectionTimeoutMillis:3000});
 const app=express();app.disable('x-powered-by');app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:'16kb'}));app.use(express.urlencoded({extended:false,limit:'16kb'}));
 const root=path.dirname(fileURLToPath(import.meta.url));
 const cookies=req=>Object.fromEntries((req.headers.cookie||'').split(';').filter(Boolean).map(x=>{const i=x.indexOf('=');return [x.slice(0,i).trim(),x.slice(i+1).trim()]}));
 function setSessionCookie(res,token){res.cookie('aurora_session',token,{httpOnly:true,secure:process.env.SESSION_SECURE==='true',sameSite:'strict',maxAge:8*60*60*1000,path:'/'});}
-function err(res,error){const e=error instanceof Error?error:new Error('Error inesperado');if(e.public) return res.status(e.status||400).json({error:e.message});console.error('Operation failure',e);if(['ETIMEDOUT','ECONNREFUSED','ENETUNREACH','EHOSTUNREACH'].includes(e.code)||e.errors?.some(x=>['ETIMEDOUT','ECONNREFUSED','ENETUNREACH','EHOSTUNREACH'].includes(x.code)))return res.status(503).json({error:'Sin conexión con la base de datos. Verifica DATABASE_URL en Vercel y utiliza el Transaction pooler de Supabase.'});return res.status(500).json({error:'No fue posible completar la operación'});}
+function err(res,error){const e=error instanceof Error?error:new Error('Error inesperado');if(!databaseConfigured)return res.status(503).json({error:'Base de datos no configurada en este entorno de pruebas'});if(e.public) return res.status(e.status||400).json({error:e.message});console.error('Operation failure',e);if(['ETIMEDOUT','ECONNREFUSED','ENETUNREACH','EHOSTUNREACH'].includes(e.code)||e.errors?.some(x=>['ETIMEDOUT','ECONNREFUSED','ENETUNREACH','EHOSTUNREACH'].includes(x.code)))return res.status(503).json({error:'Sin conexión con la base de datos. Verifica DATABASE_URL en Vercel y utiliza el Transaction pooler de Supabase.'});return res.status(500).json({error:'No fue posible completar la operación'});}
 function fail(message,status=400){const e=new Error(message);e.status=status;e.public=true;throw e;}
 
 const limited=new Map();function throttle(req,res,next){const key=req.ip+'|'+(req.body?.email||'');const now=Date.now();const state=limited.get(key)||{n:0,until:now+60000};if(now>state.until){state.n=0;state.until=now+60000;}state.n++;limited.set(key,state);if(state.n>12)return res.status(429).json({error:'Demasiados intentos, inténtalo más tarde'});next();}
@@ -395,7 +396,7 @@ registerContracts({app,pool,auth,guardPassword,role,tx,throttle,verifyPolarCode}
 registerVirtualBanking({app,pool,auth,guardPassword,role,tx,move,verifyPolarCode,throttle});
 registerServicing({app,pool,auth,guardPassword,role,tx,verifyTotp,verifyPolarCode});
 registerCreditOffers({app,pool,auth,guardPassword,role,tx,verifyTotp,verifyPolarCode});
-app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
+app.get('/api/health',async(req,res)=>{if(!databaseConfigured)return res.status(503).json({status:'database_not_configured'});try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
 app.use(express.static(path.join(root,'public')));
 app.get(['/','/app','/access/admin','/setup','/login','/recover','/checkout/:id'],(req,res)=>res.sendFile(path.join(root,'public','index.html')));
 app.use((req,res)=>res.status(404).json({error:'Ruta no encontrada'}));
