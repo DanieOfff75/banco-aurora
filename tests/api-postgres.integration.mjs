@@ -21,7 +21,7 @@ async function makeSession(userId){
  await db.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 hour')",[userId,hash]);
  return token;
 }
-let server,base,clientToken,staffToken,businessToken,customerNo,customerId,businessCustomerId,businessAccountId,accountIds=[],clientSecret,staffSecret,businessSecret,clientPassword,cardNumber,merchantToken,merchantRef,merchantIntentId,merchantLinkId,pendingIntentId;
+let server,base,clientToken,staffToken,businessToken,customerNo,customerId,businessCustomerId,businessAccountId,accountIds=[],clientSecret,staffSecret,businessSecret,clientPassword,clientProfileScore,cardNumber,merchantToken,merchantRef,merchantIntentId,merchantLinkId,pendingIntentId;
 let depositKey;
 
 before(async()=>{
@@ -117,7 +117,7 @@ test('health endpoint connects to the isolated PostgreSQL database',async()=>{
 test('client can reach profile and mandatory contract screens before accepting terms',async()=>{
  const me=await call('/api/me');assert.equal(me.status,200);assert.equal(me.data.role,'client');
  const profile=await call('/api/profile');assert.equal(profile.status,200);assert.equal(profile.data.customer_no,customerNo);
- assert.ok(Number(profile.data.score)>=0&&Number(profile.data.score)<=10);
+ assert.ok(Number(profile.data.score)>=0&&Number(profile.data.score)<=10);clientProfileScore=Number(profile.data.score);
  const newEmail='updated-'+randomUUID()+'@example.test';
  const changed=await call('/api/profile/email',{method:'PATCH',body:{email:newEmail,password:clientPassword,code:totp(clientSecret)}});
  assert.equal(changed.status,200);assert.equal(changed.data.email,newEmail);
@@ -149,7 +149,7 @@ test('credit applications enforce VIP 120 MSI and notify approved offers',async(
  const denied120=await call('/api/credit/applications',{method:'POST',body:{...baseApplication,months:120}});
  assert.equal(denied120.status,422);
  const applied=await call('/api/credit/applications',{method:'POST',body:{...baseApplication,months:12}});
- assert.equal(applied.status,201);assert.ok(Number(applied.data.score)>=0&&Number(applied.data.score)<9.6);
+ assert.equal(applied.status,201);assert.equal(Number(applied.data.score),clientProfileScore);assert.ok(Number(applied.data.score)<9.6);
  const approved=await call('/api/staff/credit/'+applied.data.id+'/underwrite',{token:staffToken,method:'POST',body:{
   decision:'approved',note:'Capacidad de pago validada en pruebas',annualRateBps:2400,code:totp(staffSecret)
  }});
