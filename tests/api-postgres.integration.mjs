@@ -5,6 +5,7 @@ import {createHash,randomBytes,randomUUID,createHmac} from 'node:crypto';
 process.env.VERCEL='1';
 process.env.CRON_SECRET=randomBytes(32).toString('hex');
 const {Pool}=await import('pg');
+const {hashPassword}=await import('../crypto.js');
 const db=new Pool({connectionString:process.env.DATABASE_URL});
 const {default:app}=await import('../server.js');
 
@@ -20,7 +21,7 @@ async function makeSession(userId){
  await db.query("INSERT INTO sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 hour')",[userId,hash]);
  return token;
 }
-let server,base,clientToken,staffToken,customerNo,customerId,accountIds=[],clientSecret,staffSecret,cardNumber,merchantToken,merchantRef,merchantIntentId,merchantLinkId,pendingIntentId;
+let server,base,clientToken,staffToken,customerNo,customerId,accountIds=[],clientSecret,staffSecret,clientPassword,cardNumber,merchantToken,merchantRef,merchantIntentId,merchantLinkId,pendingIntentId;
 let depositKey;
 
 before(async()=>{
@@ -36,8 +37,8 @@ before(async()=>{
  const customer=(await db.query("INSERT INTO customers(kind,legal_name,tax_id,contact_email) VALUES('personal',$1,$2,$3) RETURNING id,customer_no",
   ['Aurora API CI '+randomUUID(),'CI-'+randomUUID().slice(0,8).toUpperCase(),email])).rows[0];
  customerId=customer.id;customerNo=customer.customer_no;
- const client=(await db.query("INSERT INTO users(email,password_hash,role,customer_id,totp_secret,must_change_password) VALUES($1,'ci-hash','client',$2,$3,false) RETURNING id",
-  [email,customerId,clientSecret])).rows[0];
+ const client=(await db.query("INSERT INTO users(email,password_hash,role,customer_id,totp_secret,must_change_password) VALUES($1,$2,'client',$3,$4,false) RETURNING id",
+  [email,hashPassword(clientPassword),customerId,clientSecret])).rows[0];
  const staff=(await db.query("INSERT INTO users(email,password_hash,role,totp_secret,staff_active,must_change_password) VALUES($1,'ci-hash','staff',$2,true,false) RETURNING id",
   [staffEmail,staffSecret])).rows[0];
  clientToken=await makeSession(client.id);
@@ -104,6 +105,11 @@ test('health endpoint connects to the isolated PostgreSQL database',async()=>{
 test('client can reach profile and mandatory contract screens before accepting terms',async()=>{
  const me=await call('/api/me');assert.equal(me.status,200);assert.equal(me.data.role,'client');
  const profile=await call('/api/profile');assert.equal(profile.status,200);assert.equal(profile.data.customer_no,customerNo);
+ assert.ok(Number(profile.data.score)>=0&&Number(profile.data.score)<=10);
+ const newEmail='updated-'+randomUUID()+'@example.test';
+ const changed=await call('/api/profile/email',{method:'PATCH',body:{email:newEmail,password:clientPassword,code:totp(clientSecret)}});
+ assert.equal(changed.status,200);assert.equal(changed.data.email,newEmail);
+ const refreshedMe=await call('/api/me');assert.equal(refreshedMe.data.email,newEmail);
  const contracts=await call('/api/contracts');assert.equal(contracts.status,200);assert.equal(contracts.data.length,2);
  assert.ok(contracts.data.every(x=>x.version==='AURORA-SIM-2026.3'));
  const contractDetail=await call('/api/contracts/'+contracts.data[0].id);
