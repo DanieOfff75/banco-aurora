@@ -3,7 +3,7 @@
 ## Estado de la rama
 - Rama: `feature/customer-number-12-digits`.
 - PR: `#2`, borrador; no fusionada.
-- El workflow de CI aplica las migraciones 001–017 en un PostgreSQL efímero y valida los SQL del expediente de sucursal.
+- El workflow de CI aplica las migraciones 001–018 en un PostgreSQL efímero y valida los SQL del expediente de sucursal.
 - Producción permanece sin las migraciones 013–017. No se debe usar producción para validar esta entrega.
 - La vista previa requiere una base PostgreSQL de pruebas independiente; el entorno Preview no debe recibir el `DATABASE_URL` productivo.
 
@@ -16,6 +16,7 @@
 - Parseo de las consultas SQL de historial de sucursal contra PostgreSQL real efímero.
 - Pruebas HTTP autenticadas contra el servidor real y PostgreSQL efímero: acceso al perfil y contratos pendientes, firma TOTP de todas las cuentas activas, desbloqueo de operaciones, lectura del expediente completo, ocultamiento del PAN, depósito con cuenta explícita, rechazo de cuenta ajena e idempotencia.
 - API de convenio Jaguar: creación de intención, renovación tras expirar, conservación de intención autorizada y rechazo de referencia con importe distinto.
+- Crédito: solicitud normal, rechazo de 120 MSI para score bajo, aprobación humana de oferta normal, aprobación VIP a 120 meses con 0% y rechazo de 9.59.
 - Política de cierre: saldo, deuda, acuerdos programados.
 - Normalización de rutas exentas para que el titular pueda leer y firmar el contrato actualizado.
 
