@@ -119,7 +119,7 @@ export function initAuroraContracts({api,notify}){
  }
  async function loadClient(){
   currentRole='client';const el=document.querySelector('#customerContracts');
-  const rows=await api('/contracts');el.innerHTML=rows.length?rows.map(listRow).join(''):'<p>Aún no tienes contratos expedidos. Consulta a sucursal para cuentas antiguas.</p>';bindRows(el);
+  const rows=await api('/contracts');el.innerHTML=rows.length?rows.map(listRow).join(''):'<p>Aún no tienes contratos expedidos. Consulta a sucursal para cuentas antiguas.</p>';bindRows(el);return rows;
  }
  async function loadStaff(){
   currentRole='staff';const el=document.querySelector('#staffContracts');
@@ -138,7 +138,7 @@ export function initAuroraContracts({api,notify}){
    const code=String(new FormData(form).get('code')||'');
    await api('/contracts/'+encodeURIComponent(current.id)+'/accept',{method:'POST',body:JSON.stringify({accept:true,code})});
    form.reset();notify('Contrato confirmado con tu autenticador.');
-   const id=current.id;await open(id);await loadClient();
+   const id=current.id;await open(id);const rows=await loadClient();const next=rows.find(x=>x.version==='AURORA-SIM-2026.3'&&!x.accepted_at);if(next)await open(next.id);
   }catch(e){notify(e.message);}finally{button.disabled=false;}
  };
  document.querySelector('#issueOldContractForm').onsubmit=async e=>{
