@@ -142,6 +142,23 @@ test('branch staff can read the complete customer dossier',async()=>{
   assert.ok(Array.isArray(history.data[key]),'missing dossier section '+key);
 });
 
+
+test('branch deposit requires an explicit owned account and is idempotent',async()=>{
+ const missing=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{customerNo,amount:'25.00',key:'ci-missing-account-001'}});
+ assert.equal(missing.status,404);
+ const mismatch=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{accountId:accountIds[0],customerNo:'000000000000',amount:'25.00',key:'ci-wrong-customer-001'}});
+ assert.equal(mismatch.status,403);
+ depositKey='ci-deposit-'+randomBytes(8).toString('hex');
+ const first=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{accountId:accountIds[0],customerNo,amount:'25.00',key:depositKey}});
+ assert.equal(first.status,200);assert.equal(first.data.repeat,false);
+ const retry=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{accountId:accountIds[0],customerNo,amount:'25.00',key:depositKey}});
+ assert.equal(retry.status,200);assert.equal(retry.data.repeat,true);
+ const history=await call('/api/staff/customers/'+customerNo+'/history',{token:staffToken});
+ assert.equal(history.status,200);
+ assert.equal(history.data.accounts.find(x=>x.id===accountIds[0]).balance,'25.00');
+ assert.equal(history.data.operations.filter(x=>x.description==='Depósito de ventanilla').length,1);
+});
+
 test('account closure requires a signed notice and disables pending merchant links',async()=>{
  const blocked=await call('/api/staff/accounts/'+accountIds[0]+'/closure',{token:staffToken,method:'POST',body:{code:totp(staffSecret)}});
  assert.equal(blocked.status,409);
@@ -164,20 +181,4 @@ test('account closure requires a signed notice and disables pending merchant lin
  assert.equal(account.status,'closed');assert.equal(merchant.status,'disabled');assert.equal(pending.state,'cancelled');assert.equal(request.status,'completed');
  const customer=(await db.query('SELECT customer_no FROM customers WHERE id=$1',[customerId])).rows[0];
  assert.equal(customer.customer_no,customerNo);
-});
-
-test('branch deposit requires an explicit owned account and is idempotent',async()=>{
- const missing=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{customerNo,amount:'25.00',key:'ci-missing-account-001'}});
- assert.equal(missing.status,404);
- const mismatch=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{accountId:accountIds[0],customerNo:'000000000000',amount:'25.00',key:'ci-wrong-customer-001'}});
- assert.equal(mismatch.status,403);
- depositKey='ci-deposit-'+randomBytes(8).toString('hex');
- const first=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{accountId:accountIds[0],customerNo,amount:'25.00',key:depositKey}});
- assert.equal(first.status,200);assert.equal(first.data.repeat,false);
- const retry=await call('/api/staff/deposit',{token:staffToken,method:'POST',body:{accountId:accountIds[0],customerNo,amount:'25.00',key:depositKey}});
- assert.equal(retry.status,200);assert.equal(retry.data.repeat,true);
- const history=await call('/api/staff/customers/'+customerNo+'/history',{token:staffToken});
- assert.equal(history.status,200);
- assert.equal(history.data.accounts.find(x=>x.id===accountIds[0]).balance,'25.00');
- assert.equal(history.data.operations.filter(x=>x.description==='Depósito de ventanilla').length,1);
 });
