@@ -138,7 +138,7 @@ export function initAuroraContracts({api,notify}){
    const code=String(new FormData(form).get('code')||'');
    await api('/contracts/'+encodeURIComponent(current.id)+'/accept',{method:'POST',body:JSON.stringify({accept:true,code})});
    form.reset();notify('Contrato confirmado con tu autenticador.');
-   const id=current.id;await open(id);const rows=await loadClient();const next=rows.find(x=>x.version==='AURORA-SIM-2026.3'&&!x.accepted_at);if(next)await open(next.id);
+   const id=current.id;await open(id);const rows=await loadClient();const next=rows.find(x=>x.version==='AURORA-SIM-2026.3'&&!x.accepted_at);if(next)await open(next.id);else document.dispatchEvent(new CustomEvent('aurora:terms-accepted'));
   }catch(e){notify(e.message);}finally{button.disabled=false;}
  };
  document.querySelector('#issueOldContractForm').onsubmit=async e=>{
