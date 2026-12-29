@@ -30,10 +30,19 @@ migrations=(
   sql/20261227_access_recovery_requests.sql
 )
 
+legacy_customer_id=""
 for migration in "${migrations[@]}"; do
+  if [[ "$migration" == "sql/013_customer_number_permanent.sql" ]]; then
+    legacy_customer_id=$(psql "$DATABASE_URL" -Atqc "INSERT INTO public.customers(kind,legal_name,contact_email) VALUES('personal','Aurora CI Legacy Customer','ci-legacy@example.test') RETURNING id")
+  fi
   echo "Applying $migration"
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
 done
+legacy_customer_no=$(psql "$DATABASE_URL" -Atqc "SELECT customer_no FROM public.customers WHERE id='$legacy_customer_id'")
+if [[ ! "$legacy_customer_no" =~ ^[0-9]{12}$ ]]; then
+  echo "Legacy customer was not backfilled with a 12-digit customer number" >&2
+  exit 1
+fi
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 DO $ci1$
