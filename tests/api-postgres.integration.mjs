@@ -127,6 +127,8 @@ test('client can reach profile and mandatory contract screens before accepting t
  const contractDetail=await call('/api/contracts/'+contracts.data[0].id);
  assert.equal(contractDetail.status,200);assert.equal(contractDetail.data.document.holder.customerNo,customerNo);
  assert.equal(contractDetail.data.document.sections.reduce((n,s)=>n+s.clauses.length,0),36);
+ const creditClause=contractDetail.data.document.sections.flatMap(s=>s.clauses).find(x=>x.title.startsWith('22. Crédito'));
+ assert.match(creditClause.text,/120 MSI/);assert.match(creditClause.text,/flujo libre del negocio/);
  const notifications=await call('/api/notifications');assert.equal(notifications.status,200);
  assert.ok(notifications.data.some(x=>x.notification_type==='contract'&&x.required===true));
  const gated=await call('/api/accounts');assert.equal(gated.status,428);
