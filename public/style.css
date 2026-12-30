@@ -531,3 +531,15 @@ html[data-theme="dark"] .deposit-account-picker{background:#111f30;border-color:
 html[data-theme="dark"] .deposit-customer-summary,html[data-theme="dark"] .deposit-account-option{background:#17283b;border-color:#40546a}
 html[data-theme="dark"] .deposit-customer-summary strong,html[data-theme="dark"] .deposit-account-option-top strong{color:#f1f7fb}
 @media(max-width:600px){.deposit-account-choices{grid-template-columns:1fr}.deposit-account-picker{padding:11px}}
+
+html[data-theme="dark"] .profile-summary>div{background:linear-gradient(145deg,#14253a,#101d31);border-color:#344a60}
+html[data-theme="dark"] .profile-summary small{color:#9eb2c7}
+html[data-theme="dark"] .profile-summary strong{color:#effaff}
+html[data-theme="dark"] .notification-dialog{background:linear-gradient(145deg,#14253a,#101d31);color:#eaf4ff;border-color:#40566d}
+html[data-theme="dark"] .notification-dialog h2,html[data-theme="dark"] .notification-dialog h3{color:#f1fbff}
+html[data-theme="dark"] .notification-dialog p{color:#b8c9da}
+html[data-theme="dark"] .notification-tag.warning{background:#47371e;color:#f5d99d}
+html[data-theme="dark"] .notification-tag.critical{background:#4b252e;color:#ffc4cb}
+html[data-theme="dark"] .notification-tag.success{background:#173c32;color:#b9f1d7}
+html[data-theme="dark"] .card-lock-button{background:#472c32;color:#ffc4c4}
+html[data-theme="dark"] .card-unlock-button{background:#173c32;color:#b9f1d7}
