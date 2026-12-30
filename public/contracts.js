@@ -1,4 +1,4 @@
-import {code128Svg} from './code128.js';
+import {ean13Svg} from './ean13.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kind=k=>({checking:'Cuenta corriente',savings:'Cuenta de ahorro',business:'Cuenta empresarial'}[k]||k);
 const date=d=>new Date(d).toLocaleDateString('es-MX',{year:'numeric',month:'long',day:'numeric'});
@@ -8,7 +8,7 @@ function documentHtml(d){
  const doc=d.document,h=doc.holder,a=doc.account;
  const credential=doc.accountCredential||{requested:false};
  const accountCardSection='<section class="contract-chapter"><h3>ANEXO C · Tarjetón informativo de cuenta</h3>'+
-  (credential.requested?'<article class="aurora-account-credential"><div class="aurora-account-credential-brand">✦ BANCO AURORA <span>IDENTIFICACIÓN DE CUENTA</span></div><h2>'+esc(h.name)+'</h2><p>'+esc(kind(a.kind))+' · Cuenta terminación '+esc(String(a.number||'').slice(-4))+'</p>'+code128Svg(credential.reference,{height:42,moduleWidth:1.35})+'<strong>'+esc(credential.reference)+'</strong><small>Documento informativo. No acredita identidad ni autoriza operaciones.</small></article>':'<p>El titular no solicitó el tarjetón informativo de cuenta.</p>')+'</section>';
+  (credential.requested?'<article class="aurora-account-credential"><div class="aurora-account-credential-brand">✦ BANCO AURORA <span>IDENTIFICACIÓN DE CLIENTE · EAN-13</span></div><h2>'+esc(h.name)+'</h2><p>Número de cliente · '+esc(h.customerNo||'—')+'</p>'+ean13Svg(h.customerNo,{height:42,moduleWidth:1.35})+'<strong>'+esc(h.customerNo)+'</strong><small>El código identifica al cliente. Ventanilla debe elegir una cuenta activa; no acredita identidad ni autoriza operaciones.</small></article>':'<p>El titular no solicitó el tarjetón informativo de cuenta.</p>')+'</section>';
  return '<article class="aurora-contract-paper">'+
  '<div class="contract-cover"><div class="contract-brand">✦ BANCO AURORA</div><p class="contract-top-label">Banca virtual · expediente de apertura</p>'+
  '<h1>CONTRATO DE<br>APERTURA DE CUENTA</h1><p class="contract-cover-sub">Convenio individual de uso del simulador</p>'+
@@ -18,11 +18,11 @@ function documentHtml(d){
  '. Esta carátula forma parte integral del presente convenio de simulación.</p></div>'+
  '<dl class="aurora-contract-grid">'+
  detail('Nombre o razón social',h.name)+detail('Tipo de titular',h.kind==='business'?'Persona moral':'Persona física')+
- detail('Correo de registro',h.email)+detail('RFC declarado',h.taxId||'No proporcionado')+detail('Tipo de cuenta',kind(a.kind))+
+ detail('Correo de registro',h.email)+detail('RFC declarado',h.taxId||'No proporcionado')+detail('Número permanente de cliente',h.customerNo||'Pendiente')+detail('Tipo de cuenta',kind(a.kind))+
  detail('Cuenta de ventanilla',a.branchNumber)+detail('Cuenta interna',a.number)+
  detail('Interbancario de prueba',a.interbank)+detail('Código de sucursal',a.route)+
  detail('Identificador institucional ficticio',a.bic)+detail('Moneda de referencia',a.currency)+
- detail('Tarjeta de débito opcional',doc.card?.requested?'Solicitada · '+doc.card.product:'No solicitada')+detail('Tarjetón informativo',credential.requested?'Solicitado · '+credential.reference:'No solicitado')+
+ detail('Tarjeta de débito opcional',doc.card?.requested?'Solicitada · '+doc.card.product:'No solicitada')+detail('Tarjetón informativo',credential.requested?'Solicitado · EAN-13 '+h.customerNo:'No solicitado')+
  detail('Fecha de expedición',date(d.issuedAt))+'</dl>'+
  '<div class="contract-important"><strong>Advertencia importante</strong><p>Banco Aurora es un simulador. No recibe depósitos reales, no emite instrumentos válidos en redes bancarias y no tiene supervisión de autoridades financieras. Este contrato no sirve como documento bancario oficial.</p></div>'+
  '<h2 class="contract-terms-title">Cláusulas generales</h2>'+
@@ -95,7 +95,7 @@ function printContract(){
 export function initAuroraContracts({api,notify}){
  const overlay=document.querySelector('#contractOverlay'),paper=document.querySelector('#contractDocument'),
   acceptBox=document.querySelector('#contractAcceptance');
- function close(){overlay.hidden=true;document.body.classList.remove('contract-open');}
+ function close(){if(currentRole==='client'&&current&&!current.acceptedAt&&current.version==='AURORA-SIM-2026.3'){notify('Debes aceptar el contrato actualizado para continuar.');return;}overlay.hidden=true;document.body.classList.remove('contract-open');}
  document.querySelector('#contractClose').onclick=close;
  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
  document.querySelector('#contractPrint').onclick=printContract;
@@ -119,7 +119,7 @@ export function initAuroraContracts({api,notify}){
  }
  async function loadClient(){
   currentRole='client';const el=document.querySelector('#customerContracts');
-  const rows=await api('/contracts');el.innerHTML=rows.length?rows.map(listRow).join(''):'<p>Aún no tienes contratos expedidos. Consulta a sucursal para cuentas antiguas.</p>';bindRows(el);
+  const rows=await api('/contracts');el.innerHTML=rows.length?rows.map(listRow).join(''):'<p>Aún no tienes contratos expedidos. Consulta a sucursal para cuentas antiguas.</p>';bindRows(el);return rows;
  }
  async function loadStaff(){
   currentRole='staff';const el=document.querySelector('#staffContracts');
@@ -138,7 +138,7 @@ export function initAuroraContracts({api,notify}){
    const code=String(new FormData(form).get('code')||'');
    await api('/contracts/'+encodeURIComponent(current.id)+'/accept',{method:'POST',body:JSON.stringify({accept:true,code})});
    form.reset();notify('Contrato confirmado con tu autenticador.');
-   const id=current.id;await open(id);await loadClient();
+   const id=current.id;await open(id);const rows=await loadClient();const next=rows.find(x=>x.version==='AURORA-SIM-2026.3'&&!x.accepted_at);if(next)await open(next.id);else document.dispatchEvent(new CustomEvent('aurora:terms-accepted'));
   }catch(e){notify(e.message);}finally{button.disabled=false;}
  };
  document.querySelector('#issueOldContractForm').onsubmit=async e=>{
