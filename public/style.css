@@ -225,6 +225,20 @@ html[data-theme="dark"] footer{background:#050b17;color:#a3bed0}
 html[data-theme="dark"] .staff-account,html[data-theme="dark"] .history-item{border-color:#2e4255}
 html[data-theme="dark"] #setupTotpSecret{background:#1c3939;color:#dcffe7;border-color:#609f8c}
 html[data-theme="dark"] .checkout-result{color:#7ff0c5}
+
+html[data-theme="dark"] textarea{color:#f3faff;background:#0c1529;border:1px solid #476178}
+html[data-theme="dark"] textarea::placeholder{color:#748fa5}
+html[data-theme="dark"] .business-chart{background:#0c1729;border:1px solid #2c4358;color:#eaf2ff}
+html[data-theme="dark"] .chart-bar-track{background:#1d3146}
+html[data-theme="dark"] .chart-bar-track span{background:linear-gradient(180deg,#75e8c1,#6ca5e7)}
+.business-chart{display:flex;align-items:end;gap:12px;min-height:210px;padding:18px;overflow-x:auto;border-radius:14px;background:#f3f7f8;color:#263843}
+.chart-bar-item{display:flex;flex:1 0 78px;flex-direction:column;align-items:center;gap:6px;min-width:0;font-size:11px}
+.chart-bar-track{height:130px;width:100%;max-width:42px;display:flex;align-items:end;overflow:hidden;border-radius:8px;background:#dfe8ea}
+.chart-bar-track span{display:block;width:100%;min-height:4px;border-radius:8px 8px 0 0;background:linear-gradient(180deg,#1d8f79,#294e77)}
+.chart-bar-item b{font-size:10px;white-space:nowrap}
+.qr-preview{display:flex;justify-content:center;align-items:center;min-height:230px;padding:14px;border-radius:14px;background:#fff;color:#172033;border:1px solid #dce4eb}
+.qr-preview img{display:block;width:min(220px,100%);height:auto;image-rendering:pixelated}
+
 .hero{overflow:hidden}
 .hero::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
  background:radial-gradient(1px 1px at 6% 9%,#fff,transparent),radial-gradient(2px 2px at 87% 28%,#fff,transparent),
