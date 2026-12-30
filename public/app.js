@@ -179,17 +179,41 @@ async function refreshCustomer(){
 }
 function renderCustomerProfile(profile){
  $('#profileCustomerNo').textContent=profile.customer_no||'—';
- const score=Math.max(0,Math.min(10,Number(profile.score||5)));$('#profileScore').textContent=score.toFixed(2)+' / 10.00';$('#profileScoreBar').style.width=(score*10)+'%';$('#profileScoreCaption').textContent=score>=9.6?'VIP Aurora':score>=9?'Perfil sólido':score>=8?'Buen comportamiento':score>=7?'Comportamiento estable':score>=6?'En desarrollo':'Score inicial';
- const dn=$('#dashboardCustomerNo'),ds=$('#dashboardScore'),db=$('#dashboardScoreBar'),dc=$('#dashboardScoreCaption');if(dn)dn.textContent=profile.customer_no||'—';if(ds)ds.textContent=score.toFixed(2)+' / 10.00';if(db)db.style.width=(score*10)+'%';if(dc)dc.textContent=score>=9.6?'VIP Aurora':score>=9?'Perfil sólido':score>=8?'Buen comportamiento':score>=7?'Comportamiento estable':score>=6?'En desarrollo':'Score inicial';
- $('#profileKind').textContent=profile.kind==='business'?'Persona moral':'Persona física';
- const months=$('#creditApplyForm select[name="months"]'),vip=profile.kind==='personal'&&score>=9.6;
+ const business=profile.kind==='business';
+ const score=Math.max(0,Math.min(10,Number(profile.score||5)));
+ const personalCaption=score>=9.6?'VIP Aurora':score>=9?'Perfil sólido':score>=8?'Buen comportamiento':score>=7?'Comportamiento estable':score>=6?'En desarrollo':'Score inicial';
+ const businessCaption=score>=9.6?'Business Prime':score>=9?'Business sólido':score>=8?'Buen desempeño':score>=7?'Operación estable':score>=6?'En desarrollo':'Historial inicial';
+ const caption=business?businessCaption:personalCaption;
+ $('#profileScore').textContent=score.toFixed(2)+' / 10.00';$('#profileScoreBar').style.width=(score*10)+'%';$('#profileScoreCaption').textContent=caption;
+ const dn=$('#dashboardCustomerNo'),ds=$('#dashboardScore'),db=$('#dashboardScoreBar'),dc=$('#dashboardScoreCaption');if(dn)dn.textContent=profile.customer_no||'—';if(ds)ds.textContent=score.toFixed(2)+' / 10.00';if(db)db.style.width=(score*10)+'%';if(dc)dc.textContent=caption;
+ $('#profileKind').textContent=business?'Cliente Business · Empresa':'Persona física';
+ const months=$('#creditApplyForm select[name="months"]'),vip=!business&&score>=9.6;
  if(months){
   let option=months.querySelector('option[value="120"]');
   if(vip&&!option){option=document.createElement('option');option.value='120';option.textContent='120 meses · 120 MSI VIP Aurora';months.append(option);}
   if(!vip&&option){if(option.selected)months.value='60';option.remove();}
  }
  const vipNotice=$('#creditVipNotice');if(vipNotice)vipNotice.hidden=!vip;
- const personalCards=$('#personalCardServices');if(personalCards)personalCards.hidden=profile.kind!=='personal';
+ const personalCards=$('#personalCardServices');if(personalCards)personalCards.hidden=business;
+ const labels={
+  monthlyIncome:business?'Ingresos mensuales comprobables del negocio (MXN)':'Ingreso mensual neto (MXN)',
+  monthlyExpenses:business?'Gastos operativos mensuales (MXN)':'Gastos mensuales (MXN)',
+  existingDebt:business?'Obligaciones financieras mensuales (MXN)':'Pagos mensuales de otras deudas (MXN)',
+  employmentType:business?'Tipo de actividad empresarial':'Situación laboral',
+  employmentMonths:business?'Antigüedad operativa del negocio (meses)':'Antigüedad laboral (meses)',
+  purpose:business?'Destino del financiamiento empresarial':'Destino del crédito'
+ };
+ Object.entries(labels).forEach(([key,value])=>{const node=$('[data-credit-label="'+key+'"]');if(node)node.textContent=value;});
+ const employment=$('#creditApplyForm select[name="employmentType"]');
+ if(employment){
+  employment.innerHTML=business
+   ?'<option value="business_owner">Empresa constituida</option><option value="self_employed">Actividad empresarial independiente</option><option value="other">Otra estructura empresarial</option>'
+   :'<option value="salaried">Empleado con sueldo</option><option value="self_employed">Independiente</option><option value="business_owner">Dueño de negocio</option><option value="student">Estudiante</option><option value="retired">Pensionado</option><option value="other">Otra</option>';
+ }
+ const intro=$('#creditProductIntro');
+ if(intro)intro.textContent=business
+  ?'Financiamiento Business: la evaluación considera ingresos comprobables, gastos operativos, obligaciones, antigüedad y flujo libre del negocio. Los montos empresariales tienen un límite distinto al crédito personal y requieren revisión humana y validación documental. Las empresas no pueden contratar tarjetas.'
+  :'Tu solicitud se analiza con ingresos, gastos, compromisos, antigüedad y capacidad estimada. La aprobación requiere revisión humana; el dinero solo se deposita cuando aceptas la oferta.';
  $('#profileEmailForm').elements.email.value=profile.email||'';
 }
 function renderCustomerNotifications(items){
