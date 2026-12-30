@@ -553,30 +553,49 @@ async function resolveCustomerNumber(value){
  throw Error('Escanea un EAN-13 válido o captura los 12 dígitos del cliente.');
 }
 async function loadDepositCustomer(){
- const input=$('#depositCustomerNo'),button=$('#depositCustomerLookup'),select=$('#depositAccountId'),picker=$('#depositAccountPicker'),hint=$('#depositAccountHint');
+ const input=$('#depositCustomerNo'),button=$('#depositCustomerLookup'),accountInput=$('#depositAccountId'),picker=$('#depositAccountPicker'),hint=$('#depositAccountHint'),choices=$('#depositAccountChoices'),summary=$('#depositCustomerSummary');
  button.disabled=true;hint.textContent='Consultando expediente y cuentas activas…';
  try{
   const customerNo=await resolveCustomerNumber(input.value);
   const data=await api('/staff/customers/'+encodeURIComponent(customerNo)+'/history');
   const active=data.accounts.filter(a=>a.status==='active');
   if(!active.length)throw Error('El cliente no tiene cuentas activas donde recibir depósitos.');
-  input.value=customerNo;
-  select.innerHTML='<option value="">Selecciona la cuenta destino</option>'+active.map(a=>'<option value="'+escape(a.id)+'">'+escape(a.branch_account_no)+' · '+escape(a.kind)+' · saldo '+escape(a.balance)+'</option>').join('');
-  picker.hidden=false;select.required=true;
-  hint.textContent=active.length===1?'Se encontró una cuenta activa. Confirma que sea la cuenta solicitada.':'Se encontraron '+active.length+' cuentas activas. Es obligatorio elegir la cuenta destino antes de depositar.';
-  if(active.length>1)select.focus();
- }catch(ex){picker.hidden=true;select.innerHTML='';hint.textContent=ex.message;throw ex;}
+  input.value=customerNo;accountInput.value='';
+  summary.innerHTML='<strong>'+escape(data.customer.legal_name)+'</strong><span>Cliente '+escape(customerNo)+' · '+(data.customer.kind==='business'?'Business · Cuenta empresarial':'Personal')+'</span>';
+  choices.innerHTML=active.map((a,index)=>{
+   const number=a.branch_account_no||a.account_no||'Cuenta sin número visible';
+   const kind=a.kind==='business'?'Cuenta empresarial':a.kind==='savings'?'Cuenta de ahorro':'Cuenta de cheques';
+   return '<button type="button" class="deposit-account-option" data-deposit-account="'+escape(a.id)+'" aria-pressed="false"><span class="deposit-account-option-top"><strong>'+escape(number)+'</strong><span class="deposit-account-status">Activa</span></span><span class="deposit-account-option-meta">'+escape(kind)+' · '+escape(a.currency||'MXN')+'</span><span class="deposit-account-option-balance">Saldo actual: '+escape(a.balance)+' MXN</span><small>'+(index===0?'Cuenta más reciente':'Cuenta disponible')+'</small></button>';
+  }).join('');
+  picker.hidden=false;
+  hint.textContent=active.length===1?'Se encontró una cuenta activa. Pregunta al depositante y selecciónala para confirmar el destino.':'Se encontraron '+active.length+' cuentas activas. Pregunta al depositante cuál prefiere y selecciona una.';
+ }catch(ex){picker.hidden=true;accountInput.value='';choices.innerHTML='';summary.textContent='';hint.textContent=ex.message;throw ex;}
  finally{button.disabled=false;}
 }
 $('#depositCustomerLookup').onclick=()=>loadDepositCustomer().catch(e=>notify(e.message));
 $('#depositCustomerNo').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();loadDepositCustomer().catch(x=>notify(x.message));}});
+$('#depositCustomerNo').addEventListener('input',()=>{
+ $('#depositAccountPicker').hidden=true;$('#depositAccountId').value='';
+ $('#depositAccountChoices').innerHTML='';$('#depositCustomerSummary').textContent='';
+ $('#depositAccountHint').textContent='Vuelve a consultar el número de cliente para mostrar sus cuentas.';
+});
+$('#depositAccountChoices').addEventListener('click',e=>{
+ const option=e.target.closest('[data-deposit-account]');if(!option)return;
+ const accountInput=$('#depositAccountId');
+ accountInput.value=option.dataset.depositAccount;
+ $('#depositAccountChoices').querySelectorAll('[data-deposit-account]').forEach(item=>{
+  const selected=item===option;item.setAttribute('aria-pressed',selected?'true':'false');
+ });
+ const number=option.querySelector('.deposit-account-option-top strong')?.textContent||'';
+ $('#depositAccountHint').textContent='Cuenta seleccionada: '+number+'. Confirma verbalmente con el depositante que esta es la cuenta correcta antes de registrar.';
+});
 $('#depositForm').onsubmit=async e=>{
  e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button[type="submit"]');
- if(!$('#depositAccountId').value){notify('Consulta el cliente y selecciona la cuenta destino.');return;}
+ if(!$('#depositAccountId').value){notify('Consulta al cliente, pregunta cuál cuenta prefiere y selecciona el destino antes de continuar.');return;}
  btn.disabled=true;
  try{
   const r=await api('/staff/deposit',{method:'POST',body:JSON.stringify({...formObject(form),key:key()})});
-  form.reset();$('#depositAccountPicker').hidden=true;$('#depositAccountId').required=false;
+  form.reset();$('#depositAccountPicker').hidden=true;$('#depositAccountChoices').innerHTML='';$('#depositCustomerSummary').textContent='';
   $('#depositAccountHint').textContent='Consulta nuevamente el expediente para otro depósito.';
   await refreshStaff();
   await showReceipt(r.reference,r.institutionalCashDeposit?'Depósito institucional ITHLA confirmado':'Depósito exitoso');
