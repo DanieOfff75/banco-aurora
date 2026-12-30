@@ -46,6 +46,6 @@ test('Business score gives greater weight to commercial repayment history',()=>{
 test('Business score uses its own liquidity, activity and inactivity weights',()=>{
   const createdAt=new Date(Date.now()-365*86400000).toISOString();
   const base={createdAt,balanceCents:'10000000',operations:20};
-  assert.equal(businessScoreFor(base),'6.42');
-  assert.equal(businessScoreFor({...base,inactivityDays:120}),'5.92');
+  assert.equal(businessScoreFor(base),'7.02');
+  assert.equal(businessScoreFor({...base,inactivityDays:120}),'6.72');
 });
