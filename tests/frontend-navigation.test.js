@@ -40,6 +40,10 @@ function startup(path='/'){
  return {node,tabs,panels,views,location};
 }
 
+test('checkout login control exists in the static page before event binding',()=>{
+ assert.match(html,/id="checkoutLogin"/);
+});
+
 test('Aurora SPA boots without throwing, and all navigation handlers exist',()=>{
  const app=startup('/');
  assert.equal(typeof app.node('loginNav').onclick,'function');
