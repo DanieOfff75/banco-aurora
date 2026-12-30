@@ -497,3 +497,23 @@ html[data-theme="light"] .aurora-contract-item small{color:#5f737a}
 .staff-tabs{display:flex;flex-wrap:wrap;gap:9px;padding:14px;margin:0 0 22px;border:1px solid var(--line);border-radius:16px;background:#f5f8f7}.staff-tab{padding:11px 14px;border:1px solid #d9e5e2;border-radius:10px;background:#fff;color:#35545a;font-size:11px;font-weight:800;transition:background .2s,border .2s,transform .2s}.staff-tab:hover{transform:translateY(-1px);border-color:#76b9a8}.staff-tab.active{background:#173f42;color:#fff;border-color:#173f42;box-shadow:0 8px 20px #173f4220}.staff-panel .panel{border-radius:18px}.side-menu .customer-tab{display:block;width:100%;padding:13px 15px;border-radius:10px;text-align:left;background:transparent;color:#d9e8e5;font-size:11px;font-weight:700}.side-menu .customer-tab:hover{background:#ffffff16}.side-menu .customer-tab.active{background:linear-gradient(100deg,#276a5c,#3d5378);color:#fff;box-shadow:inset 3px 0 #d9bd82}
 html[data-theme="dark"] .account-details{border-color:#ffffff30}html[data-theme="dark"] .staff-tabs{background:#101d30;border-color:#3b536a}html[data-theme="dark"] .staff-tab{background:#17273b;color:#c8d9e6;border-color:#3c5066}html[data-theme="dark"] .staff-tab.active{background:linear-gradient(115deg,#17534b,#3d4d79);color:#fff;border-color:#6ddbb783}html[data-theme="dark"] .account-details summary{color:#d7ece6}html[data-theme="dark"] .account-details dt{color:#a8c0ce}html[data-theme="dark"] .account-details dd{color:#f1faf7}
 @media(max-width:700px){.account-tile-top{flex-direction:column}.account-balance{text-align:left}.account-balance strong{font-size:18px}.staff-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:9px}.staff-tab{padding:10px 8px;font-size:10px}}
+
+/* Depósito en ventanilla: selección explícita y verificable de cuenta destino. */
+.deposit-account-picker{display:grid;gap:12px;margin:14px 0;padding:15px;border:1px solid var(--line);border-radius:16px;background:var(--surface, #f7faf9)}
+.deposit-customer-summary{display:grid;gap:4px;padding:12px 14px;border-radius:12px;background:var(--surface-raised, #fff);border:1px solid var(--line)}
+.deposit-customer-summary strong{font-size:14px;color:var(--text)}
+.deposit-customer-summary span,.deposit-account-question{font-size:12px;color:var(--muted)}
+.deposit-account-question{margin:0;font-weight:700}
+.deposit-account-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.deposit-account-option{display:grid;gap:7px;width:100%;padding:13px;text-align:left;border:1px solid var(--line);border-radius:13px;background:var(--surface-raised, #fff);color:var(--text);transition:border-color .18s,box-shadow .18s,transform .18s}
+.deposit-account-option:hover{transform:translateY(-1px);border-color:#278b78}
+.deposit-account-option[aria-pressed="true"]{border:2px solid #16836f;background:color-mix(in srgb,#16836f 8%,var(--surface-raised,#fff));box-shadow:0 0 0 3px color-mix(in srgb,#16836f 13%,transparent)}
+.deposit-account-option-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.deposit-account-option-top strong{font-size:14px;letter-spacing:.02em}
+.deposit-account-status{font-size:10px;font-weight:800;color:#16836f}
+.deposit-account-option-meta,.deposit-account-option-balance{font-size:11px;color:var(--muted)}
+.deposit-account-option small{font-size:10px;color:var(--muted)}
+html[data-theme="dark"] .deposit-account-picker{background:#111f30;border-color:#40546a}
+html[data-theme="dark"] .deposit-customer-summary,html[data-theme="dark"] .deposit-account-option{background:#17283b;border-color:#40546a}
+html[data-theme="dark"] .deposit-customer-summary strong,html[data-theme="dark"] .deposit-account-option-top strong{color:#f1f7fb}
+@media(max-width:600px){.deposit-account-choices{grid-template-columns:1fr}.deposit-account-picker{padding:11px}}
