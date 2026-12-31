@@ -667,3 +667,16 @@ html[data-theme="dark"] .checkout-order{background:#172b40;border-color:#3a5368;
 html[data-theme="dark"] #checkoutAmount{color:#f1f7fa}
 html[data-theme="dark"] .checkout-order small{color:#afc2cf}
 html[data-theme="dark"] .checkout-footer{border-color:#344a60;color:#9fb1bd}
+
+
+/* Aurora animated transaction outcome */
+.aurora-outcome[hidden]{display:none!important}.aurora-outcome{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:20px;background:rgba(3,9,18,.78);backdrop-filter:blur(12px)}
+.aurora-outcome-card{position:relative;width:min(100%,480px);padding:34px 30px 28px;text-align:center;border-radius:28px;background:var(--panel,#101b2b);border:1px solid var(--line,rgba(255,255,255,.12));box-shadow:0 30px 100px #0008;color:var(--text,#f5f7fb)}
+.aurora-outcome-card.is-entering{animation:auroraOutcomeIn .55s cubic-bezier(.2,.85,.2,1) both}
+.aurora-outcome-close{position:absolute;right:15px;top:12px;width:38px;height:38px;border:1px solid var(--line);border-radius:50%;background:transparent;color:inherit;font-size:26px;cursor:pointer}
+.aurora-outcome-mark{width:124px;height:124px;margin:8px auto 22px;filter:drop-shadow(0 0 22px var(--outcome-glow))}
+.aurora-outcome-mark svg{width:100%;height:100%;overflow:visible}.aurora-outcome-ring{fill:color-mix(in srgb,var(--outcome) 12%,transparent);stroke:var(--outcome);stroke-width:5;stroke-dasharray:270;stroke-dashoffset:270;animation:auroraRing .85s ease-out .12s forwards}.aurora-outcome-symbol{fill:none;stroke:var(--outcome);stroke-width:8;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:120;stroke-dashoffset:120;animation:auroraSymbol .5s ease-out .65s forwards}
+.aurora-outcome[data-state=success]{--outcome:#20b879;--outcome-glow:#20b87988}.aurora-outcome[data-state=error]{--outcome:#ed4857;--outcome-glow:#ed485788}.aurora-outcome[data-state=pending]{--outcome:#e5ad32;--outcome-glow:#e5ad3288}
+.aurora-outcome-kicker{font-size:10px;letter-spacing:.2em;font-weight:800;color:var(--muted,#aab6c8)}.aurora-outcome h2{font-size:clamp(25px,5vw,34px);font-weight:800;margin:10px 0}.aurora-outcome-copy{white-space:pre-line;color:var(--muted,#aab6c8);line-height:1.65;margin:0 auto 24px;max-width:390px}.aurora-outcome-action{min-width:150px}
+@keyframes auroraRing{to{stroke-dashoffset:0}}@keyframes auroraSymbol{to{stroke-dashoffset:0}}@keyframes auroraOutcomeIn{from{opacity:0;transform:translateY(18px) scale(.94)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.aurora-outcome-card.is-entering,.aurora-outcome-ring,.aurora-outcome-symbol{animation:none;stroke-dashoffset:0}}
