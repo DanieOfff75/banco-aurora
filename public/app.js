@@ -56,7 +56,7 @@ function switchStaffSection(name){
 }
 $$('.staff-tab').forEach(t=>t.onclick=()=>switchStaffSection(t.dataset.staffSection));
 function route(path,replace=false){if(replace)history.replaceState({},'',path);else history.pushState({},'',path);render();}
-function render(){const p=location.pathname;if(p==='/recover'){showView('recovery');$('#recoveryToken').value=new URLSearchParams(location.search).get('token')||'';return;}if(/^\/checkout\/[0-9a-f-]{36}$/i.test(p)){showView('checkout');refreshCheckout();return;}if(p==='/setup'){showView('setup');verifySetupAvailable();return;}if(p==='/access/admin'){if(currentRole==='staff'){showView('staff');switchStaffSection('registration');refreshStaff();}else{showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL DE SUCURSAL';$('#loginTitle').textContent='Acceso de operadores';}}else if(p==='/app'){if(currentRole==='client'){showView('customer');refreshCustomer();}else{showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL';$('#loginTitle').textContent='Ingresa a tu cuenta';}}else if(p==='/login'){showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL';$('#loginTitle').textContent='Ingresa a tu cuenta';}else showView('home');}
+function render(){const p=location.pathname;if(p==='/recover'){showView('recovery');$('#recoveryToken').value=new URLSearchParams(location.search).get('token')||'';return;}if(p==='/checkout/demo'||/^\/checkout\/[0-9a-f-]{36}$/i.test(p)){showView('checkout');refreshCheckout();return;}if(p==='/setup'){showView('setup');verifySetupAvailable();return;}if(p==='/access/admin'){if(currentRole==='staff'){showView('staff');switchStaffSection('registration');refreshStaff();}else{showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL DE SUCURSAL';$('#loginTitle').textContent='Acceso de operadores';}}else if(p==='/app'){if(currentRole==='client'){showView('customer');refreshCustomer();}else{showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL';$('#loginTitle').textContent='Ingresa a tu cuenta';}}else if(p==='/login'){showView('login');$('#loginEyebrow').textContent='ACCESO PERSONAL';$('#loginTitle').textContent='Ingresa a tu cuenta';}else showView('home');}
 $('#loginNav').onclick=()=>route('/login');$('#heroLogin').onclick=()=>route('/login');const checkoutLogin=$('#checkoutLogin');if(checkoutLogin)checkoutLogin.onclick=()=>route('/login?returnTo='+encodeURIComponent(location.pathname));$$('[data-route]').forEach(el=>el.onclick=()=>route(el.dataset.route));window.addEventListener('popstate',render);
 function formObject(form){return Object.fromEntries(new FormData(form));}
 function accountTileMarkup(a){
@@ -627,8 +627,21 @@ $('#depositForm').onsubmit=async e=>{
 };
 
 async function refreshCheckout(){
- const id=location.pathname.split('/')[2];
+ const id=location.pathname.split('/')[2],demo=id==='demo';
  $('#checkoutResult').textContent='';
+ $('#checkoutDemoNotice').hidden=!demo;
+ $('#checkoutView .checkout-shell').classList.toggle('demo-mode',demo);
+ if(demo){
+  $('#checkoutMerchant').textContent='Comercio de demostración';
+  $('#checkoutAmount').textContent='$1,250.00 MXN';
+  $('#checkoutState').textContent='Vista de ejemplo · No se genera ningún cargo';
+  $('#checkoutPayMethods').hidden=true;
+  $('#checkoutForm').hidden=true;
+  $('#checkoutAccountForm').hidden=true;
+  $('#checkoutLogin').hidden=true;
+  return;
+ }
+ $('#checkoutLogin').hidden=false;
  try{
   const p=await api('/checkout/'+encodeURIComponent(id));
   $('#checkoutMerchant').textContent=p.merchant;
@@ -647,6 +660,7 @@ async function refreshCheckout(){
   $('#checkoutAccountForm').hidden=true;
  }
 }
+
 document.querySelectorAll('[data-checkout-method]').forEach(button=>{
  button.addEventListener('click',()=>setCheckoutMethod(button.dataset.checkoutMethod));
 });
