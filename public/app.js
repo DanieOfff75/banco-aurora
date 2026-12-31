@@ -731,7 +731,7 @@ $('#checkoutAccountForm').onsubmit=async e=>{
   const reward=Number(r.cashback)>0?' · Cashback acreditado: $'+Number(r.cashback).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN':'';
   checkoutNotice('Pago aprobado desde tu cuenta Aurora. Referencia: '+r.reference+reward,'success');
  }catch(err){
-  $('#checkoutResult').textContent=err.message;
+  showCheckoutError(err);
  }finally{btn.disabled=false;}
 };
 
