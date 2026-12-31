@@ -26,6 +26,26 @@ function checkoutNotice(message,type='error'){
  box.classList.toggle('is-success',type==='success'&&!!message);
  box.setAttribute('role',type==='error'?'alert':'status');
  box.setAttribute('aria-live',type==='error'?'assertive':'polite');
+ if(!message)return;
+ let overlay=document.getElementById('auroraOutcome');
+ if(!overlay){
+  overlay=document.createElement('div');overlay.id='auroraOutcome';overlay.className='aurora-outcome';overlay.hidden=true;
+  overlay.innerHTML='<section class="aurora-outcome-card" role="dialog" aria-modal="true" aria-labelledby="auroraOutcomeTitle"><button class="aurora-outcome-close" type="button" aria-label="Cerrar">×</button><div class="aurora-outcome-mark" aria-hidden="true"><svg viewBox="0 0 100 100"><circle class="aurora-outcome-ring" cx="50" cy="50" r="43"/><path class="aurora-outcome-symbol" d="M27 51 L43 66 L74 34"/></svg></div><span class="aurora-outcome-kicker">BANCO AURORA · PASARELA</span><h2 id="auroraOutcomeTitle"></h2><p class="aurora-outcome-copy"></p><button class="primary aurora-outcome-action" type="button">Entendido</button></section>';
+  document.body.append(overlay);
+  const close=()=>{overlay.hidden=true;};
+  overlay.querySelector('.aurora-outcome-close').onclick=close;overlay.querySelector('.aurora-outcome-action').onclick=close;
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!overlay.hidden)close();});
+ }
+ const waiting=type==='pending'||type==='warning',ok=type==='success',kind=ok?'success':waiting?'pending':'error';
+ overlay.dataset.state=kind;
+ const mark=overlay.querySelector('.aurora-outcome-symbol');
+ mark.setAttribute('d',ok?'M27 51 L43 66 L74 34':waiting?'M50 27 L50 56 M50 70 L50 72':'M32 32 L68 68 M68 32 L32 68');
+ overlay.querySelector('.aurora-outcome-title').textContent='';
+ overlay.querySelector('#auroraOutcomeTitle').textContent=ok?'Pago exitoso':waiting?'Pago en proceso':'Pago rechazado';
+ overlay.querySelector('.aurora-outcome-copy').textContent=message;
+ overlay.hidden=false;
+ overlay.querySelector('.aurora-outcome-card').classList.remove('is-entering');void overlay.offsetWidth;overlay.querySelector('.aurora-outcome-card').classList.add('is-entering');
 }
 function showCheckoutError(error){
  const data=error?.data||{};
