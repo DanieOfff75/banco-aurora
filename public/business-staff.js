@@ -15,6 +15,14 @@
    });
   }catch(e){root.textContent='No se pudieron cargar las solicitudes: '+e.message;}
  }
+ const branchForm=$('#branchMerchantRequestForm');
+ branchForm?.addEventListener('submit',async e=>{
+  e.preventDefault();const button=branchForm.querySelector('button[type="submit"]'),status=$('#branchMerchantRequestStatus');
+  button.disabled=true;status.textContent='Registrando solicitud…';
+  try{const body=Object.fromEntries(new FormData(branchForm));await api('/staff/merchant-service-requests',body);status.textContent='Solicitud registrada y vinculada a la cuenta empresarial. Ya aparece en el seguimiento de sucursal.';branchForm.reset();await load();}
+  catch(ex){status.textContent=ex.message;}
+  finally{button.disabled=false;}
+ });
  const tab=$('.staff-tab[data-staff-section="merchants"]');
  tab?.addEventListener('click',()=>setTimeout(load,0));
  $('#reloadMerchantRequests')?.addEventListener('click',load);
