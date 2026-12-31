@@ -50,8 +50,7 @@
   const entries=Object.entries(months).sort((a,b)=>a[0].localeCompare(b[0])).slice(-6),max=Math.max(1,...entries.map(x=>x[1]));
   const bars=entries.length?entries.map(([m,v])=>'<div class="chart-bar-item"><div class="chart-bar-track"><span style="height:'+Math.max(4,v/max*100)+'%"></span></div><small>'+esc(m)+'</small><b>$'+v.toLocaleString('es-MX',{maximumFractionDigits:0})+'</b></div>').join(''):'<p class="small-muted">Aún no hay cobros confirmados para graficar.</p>';
   const rows=intents.slice(0,30).map(x=>'<tr><td>'+esc(x.external_charge_ref)+'</td><td>$'+Number(x.amount||0).toLocaleString('es-MX',{minimumFractionDigits:2})+'</td><td>'+esc(x.state)+'</td><td>'+esc(new Date(x.created_at).toLocaleString('es-MX'))+'</td><td><a href="/checkout/'+encodeURIComponent(x.id)+'" target="_blank" rel="noopener noreferrer">Abrir enlace ↗</a></td><td>'+(x.receipt_reference?esc(x.receipt_reference):'—')+'</td></tr>').join('')||'<tr><td colspan="6">Todavía no hay enlaces de pago.</td></tr>';
-  const movementRows=(d.movements||[]).slice(0,30).map(x=>'<tr><td>'+esc(x.receipt_reference||'—')+'</td><td>'+esc(x.operation_type)+'</td><td>'+esc(x.description||'—')+'</td><td>$'+Number(x.amount||0).toLocaleString('es-MX',{minimumFractionDigits:2})+'</td><td>'+esc(new Date(x.created_at).toLocaleString('es-MX'))+'</td></tr>').join('')||'<tr><td colspan="5">Todavía no hay movimientos registrados.</td></tr>';
-  $('#businessGatewayContent').innerHTML='<div class="profile-summary"><div><small>Ingresos brutos cobrados</small><strong><div class="section-head"><div><span class="eyebrow dark">CONVENIO '+esc(d.contract?.merchantKey||'')+'</span><h4>'+esc(d.contract?.displayName||'Pasarela empresarial Aurora')+'</h4></div><button class="subtle" id="bgRefresh">Actualizar</button></div><form id="bgCreateLink" class="two-col"><label>Importe a cobrar (MXN)<input name="amount" type="number" min="0.01" step="0.01" required></label><div class="flex items-end"><button class="primary">Generar nuevo enlace</button></div></form><div id="bgNewLink" class="mt-3"></div></div><div class="panel mt-3"><h4>Ingresos por mes</h4><div class="business-chart">'+bars+'</div></div><div class="panel mt-3"><h4>Enlaces de pago</h4><div class="scroll"><table class="data-table"><thead><tr><th>Referencia</th><th>Importe</th><th>Estado</th><th>Creado</th><th>Enlace</th><th>Comprobante</th></tr></thead><tbody>'+rows+'</tbody></table></div></div><div class="panel mt-3"><h4>Movimientos de la cuenta empresarial</h4><div class="scroll"><table class="data-table"><thead><tr><th>Referencia</th><th>Tipo</th><th>Descripción</th><th>Importe</th><th>Fecha</th></tr></thead><tbody>'+movementRows+'</tbody></table></div></div>';
+  $('#businessGatewayContent').innerHTML='<div class="profile-summary"><div><small>Ingresos brutos cobrados</small><strong>$'+Number(d.collected||0).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN</strong></div><div><small>Saldo de la cuenta</small><strong>$'+Number(d.balance||0).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN</strong></div><div><small>Pagos confirmados</small><strong>'+Number(d.paidCount||0)+'</strong></div></div><div class="panel mt-3"><div class="section-head"><div><span class="eyebrow dark">CONVENIO '+esc(d.contract?.merchantKey||'')+'</span><h4>'+esc(d.contract?.displayName||'Pasarela empresarial Aurora')+'</h4></div><button class="subtle" id="bgRefresh">Actualizar</button></div><form id="bgCreateLink" class="two-col"><label>Importe a cobrar (MXN)<input name="amount" type="number" min="0.01" step="0.01" required></label><div class="flex items-end"><button class="primary">Generar nuevo enlace</button></div></form><div id="bgNewLink" class="mt-3"></div></div><div class="panel mt-3"><h4>Ingresos por mes</h4><div class="business-chart">'+bars+'</div></div><div class="panel mt-3"><h4>Enlaces y movimientos recientes</h4><div class="scroll"><table class="data-table"><thead><tr><th>Referencia</th><th>Importe</th><th>Estado</th><th>Creado</th><th>Enlace</th><th>Comprobante</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
   $('#bgRefresh').onclick=()=>load(agreementNo);
   $('#bgCreateLink').onsubmit=async e=>{
    e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;
@@ -59,57 +58,7 @@
     const r=await api('/business/gateway/intents',{method:'POST',body:JSON.stringify({accountId:d.account.account_id,agreementNo:d.contract.merchantKey,amount:form.elements.amount.value})});
     const node=$('#bgNewLink');node.innerHTML='<div class="panel"><strong>Nuevo enlace de pago</strong><p>$'+Number(r.amount).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN · vence '+esc(new Date(r.expiresAt).toLocaleString('es-MX'))+'</p><label>URL completa<input class="full-row" readonly value="'+esc(r.checkoutUrl)+'"></label><a class="primary" target="_blank" rel="noopener noreferrer" href="'+esc(r.checkoutUrl)+'">Abrir enlace</a><div id="bgQr" class="qr-preview mt-3"></div></div>';
     try{const qr=await import('https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm');const img=document.createElement('img');img.alt='Código QR del enlace de pago';img.width=220;img.height=220;img.src=await qr.toDataURL(r.checkoutUrl,{width:440,margin:3});$('#bgQr').replaceChildren(img);}catch{$('#bgQr').textContent='El enlace está listo; el QR no pudo generarse en este navegador.';}
-    notify('Nuevo enlace creado. El QR y la URL están listos para compartir. Actualiza el panel cuando quieras consultar el historial.');
-   }catch(ex){notify(ex.message);}finally{btn.disabled=false;}
-  };
- }
- function syncTab(){
-  const kind=$('#profileKind')?.textContent||'';
-  const tab=$('#businessGatewayTab');
-  if(tab)tab.hidden=!kind.includes('Business');
- }
- function init(){
-  const profile=$('#profileKind'),tab=$('#businessGatewayTab');
-  if(profile){new MutationObserver(syncTab).observe(profile,{childList:true,subtree:true,characterData:true});}
-  syncTab();
-  tab?.addEventListener('click',()=>setTimeout(()=>load(agreementNo),0));
-
- }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-})();+Number(d.collected||0).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN</strong></div><div><small>Saldo de la cuenta</small><strong><div class="section-head"><div><span class="eyebrow dark">CONVENIO '+esc(d.contract?.merchantKey||'')+'</span><h4>'+esc(d.contract?.displayName||'Pasarela empresarial Aurora')+'</h4></div><button class="subtle" id="bgRefresh">Actualizar</button></div><form id="bgCreateLink" class="two-col"><label>Importe a cobrar (MXN)<input name="amount" type="number" min="0.01" step="0.01" required></label><div class="flex items-end"><button class="primary">Generar nuevo enlace</button></div></form><div id="bgNewLink" class="mt-3"></div></div><div class="panel mt-3"><h4>Ingresos por mes</h4><div class="business-chart">'+bars+'</div></div><div class="panel mt-3"><h4>Enlaces de pago</h4><div class="scroll"><table class="data-table"><thead><tr><th>Referencia</th><th>Importe</th><th>Estado</th><th>Creado</th><th>Enlace</th><th>Comprobante</th></tr></thead><tbody>'+rows+'</tbody></table></div></div><div class="panel mt-3"><h4>Movimientos de la cuenta empresarial</h4><div class="scroll"><table class="data-table"><thead><tr><th>Referencia</th><th>Tipo</th><th>Descripción</th><th>Importe</th><th>Fecha</th></tr></thead><tbody>'+movementRows+'</tbody></table></div></div>';
-  $('#bgRefresh').onclick=()=>load(agreementNo);
-  $('#bgCreateLink').onsubmit=async e=>{
-   e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;
-   try{
-    const r=await api('/business/gateway/intents',{method:'POST',body:JSON.stringify({accountId:d.account.account_id,agreementNo:d.contract.merchantKey,amount:form.elements.amount.value})});
-    const node=$('#bgNewLink');node.innerHTML='<div class="panel"><strong>Nuevo enlace de pago</strong><p>$'+Number(r.amount).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN · vence '+esc(new Date(r.expiresAt).toLocaleString('es-MX'))+'</p><label>URL completa<input class="full-row" readonly value="'+esc(r.checkoutUrl)+'"></label><a class="primary" target="_blank" rel="noopener noreferrer" href="'+esc(r.checkoutUrl)+'">Abrir enlace</a><div id="bgQr" class="qr-preview mt-3"></div></div>';
-    try{const qr=await import('https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm');const img=document.createElement('img');img.alt='Código QR del enlace de pago';img.width=220;img.height=220;img.src=await qr.toDataURL(r.checkoutUrl,{width:440,margin:3});$('#bgQr').replaceChildren(img);}catch{$('#bgQr').textContent='El enlace está listo; el QR no pudo generarse en este navegador.';}
-    notify('Nuevo enlace creado. El QR y la URL están listos para compartir. Actualiza el panel cuando quieras consultar el historial.');
-   }catch(ex){notify(ex.message);}finally{btn.disabled=false;}
-  };
- }
- function syncTab(){
-  const kind=$('#profileKind')?.textContent||'';
-  const tab=$('#businessGatewayTab');
-  if(tab)tab.hidden=!kind.includes('Business');
- }
- function init(){
-  const profile=$('#profileKind'),tab=$('#businessGatewayTab');
-  if(profile){new MutationObserver(syncTab).observe(profile,{childList:true,subtree:true,characterData:true});}
-  syncTab();
-  tab?.addEventListener('click',()=>setTimeout(()=>load(agreementNo),0));
-  if(tab){const observer=new MutationObserver(()=>{if(!tab.hidden&&$('#businessGatewayPanel')&&!$('#businessGatewayPanel').hidden)load(agreementNo);});observer.observe($('#businessGatewayPanel'),{attributes:true,attributeFilter:['hidden']});}
- }
- if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
-})();+Number(d.balance||0).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN</strong></div><div><small>Pagos confirmados</small><strong>'+Number(d.paidCount||0)+'</strong></div></div><p class="small-muted">Los ingresos mostrados son brutos, antes de comisiones. Las tarifas, límites y plazos de liquidación deben quedar establecidos en el convenio empresarial.</p><div class="panel mt-3"><div class="section-head"><div><span class="eyebrow dark">CONVENIO '+esc(d.contract?.merchantKey||'')+'</span><h4>'+esc(d.contract?.displayName||'Pasarela empresarial Aurora')+'</h4></div><button class="subtle" id="bgRefresh">Actualizar</button></div><form id="bgCreateLink" class="two-col"><label>Importe a cobrar (MXN)<input name="amount" type="number" min="0.01" step="0.01" required></label><div class="flex items-end"><button class="primary">Generar nuevo enlace</button></div></form><div id="bgNewLink" class="mt-3"></div></div><div class="panel mt-3"><h4>Ingresos por mes</h4><div class="business-chart">'+bars+'</div></div><div class="panel mt-3"><h4>Enlaces de pago</h4><div class="scroll"><table class="data-table"><thead><tr><th>Referencia</th><th>Importe</th><th>Estado</th><th>Creado</th><th>Enlace</th><th>Comprobante</th></tr></thead><tbody>'+rows+'</tbody></table></div></div><div class="panel mt-3"><h4>Movimientos de la cuenta empresarial</h4><div class="scroll"><table class="data-table"><thead><tr><th>Referencia</th><th>Tipo</th><th>Descripción</th><th>Importe</th><th>Fecha</th></tr></thead><tbody>'+movementRows+'</tbody></table></div></div>';
-  $('#bgRefresh').onclick=()=>load(agreementNo);
-  $('#bgCreateLink').onsubmit=async e=>{
-   e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;
-   try{
-    const r=await api('/business/gateway/intents',{method:'POST',body:JSON.stringify({accountId:d.account.account_id,agreementNo:d.contract.merchantKey,amount:form.elements.amount.value})});
-    const node=$('#bgNewLink');node.innerHTML='<div class="panel"><strong>Nuevo enlace de pago</strong><p>$'+Number(r.amount).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN · vence '+esc(new Date(r.expiresAt).toLocaleString('es-MX'))+'</p><label>URL completa<input class="full-row" readonly value="'+esc(r.checkoutUrl)+'"></label><a class="primary" target="_blank" rel="noopener noreferrer" href="'+esc(r.checkoutUrl)+'">Abrir enlace</a><div id="bgQr" class="qr-preview mt-3"></div></div>';
-    try{const qr=await import('https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm');const img=document.createElement('img');img.alt='Código QR del enlace de pago';img.width=220;img.height=220;img.src=await qr.toDataURL(r.checkoutUrl,{width:440,margin:3});$('#bgQr').replaceChildren(img);}catch{$('#bgQr').textContent='El enlace está listo; el QR no pudo generarse en este navegador.';}
-    notify('Nuevo enlace creado. El QR y la URL están listos para compartir. Actualiza el panel cuando quieras consultar el historial.');
+    await load(agreementNo);
    }catch(ex){notify(ex.message);}finally{btn.disabled=false;}
   };
  }
