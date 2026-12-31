@@ -82,7 +82,12 @@ body{background:#f6f9fb}
 .checkout-order{padding:25px;background:linear-gradient(135deg,#122e44,#235d5e 70%,#3a4374);border-radius:13px;color:white;margin:22px 0}
 .checkout-order strong,.checkout-order small{display:block}.checkout-order small{color:#cde5e1}
 #checkoutAmount{font-size:36px;font-weight:800;margin:12px 0}
-.checkout-result{margin-top:15px;color:#176359;font-weight:700;font-size:13px;overflow-wrap:anywhere}
+.checkout-result{margin-top:15px;padding:14px 16px;border-radius:12px;border:1px solid transparent;font-weight:700;font-size:13px;line-height:1.65;white-space:pre-line;overflow-wrap:anywhere}
+.checkout-result[hidden]{display:none!important}
+.checkout-result.is-error{color:#a3132b;background:#fff0f1;border-color:#f0b7c0;border-left:4px solid #c6283d}
+.checkout-result.is-success{color:#176359;background:#edf8f3;border-color:#b9dfcf;border-left:4px solid #16856a}
+html[data-theme="dark"] .checkout-result.is-error{color:#ffc1c9;background:#3b1822;border-color:#8f3b4d;border-left-color:#f06b7c}
+html[data-theme="dark"] .checkout-result.is-success{color:#a6f0d0;background:#12382e;border-color:#326d59;border-left-color:#49c99a}
 @keyframes aurora-breathe{from{opacity:.52;transform:translateX(-2%) rotate(-13deg) skewY(-9deg)}to{opacity:.98;transform:translateX(4%) rotate(-8deg) skewY(-19deg)}}
 @keyframes aurora-wave{from{opacity:.45;transform:translateY(-12%) rotate(-29deg) skewY(21deg)}to{opacity:.9;transform:translateY(14%) rotate(-15deg) skewY(31deg)}}
 @keyframes aurora-card{50%{transform:translateY(-10px) rotate(-9deg) rotateY(-12deg)}}

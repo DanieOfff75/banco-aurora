@@ -18,7 +18,25 @@ setAuroraTheme(document.documentElement.dataset.theme);
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function operationLabel(type){return ({deposit:'Depósito',internal:'Transferencia interna',external:'Transferencia externa',card_payment:'Cargo vía tarjeta Aurora',card_refund:'Reembolso de tarjeta',automatic_payment:'Pago automático',loan_disbursement:'Disposición de crédito',credit_card_interest:'Interés de tarjeta',cashback:'Cashback Aurora',yield:'Rendimiento Aurora'})[type]||type;}
 function setCheckoutMethod(method){checkoutMethod=method==='account'?'account':'card';document.querySelectorAll('[data-checkout-method]').forEach(b=>{const active=b.dataset.checkoutMethod===checkoutMethod;b.classList.toggle('active',active);b.setAttribute('aria-pressed',String(active));});const pending=!document.querySelector('#checkoutPayMethods')?.hidden;$('#checkoutForm').hidden=!pending||checkoutMethod!=='card';$('#checkoutAccountForm').hidden=!pending||checkoutMethod!=='account';}
-async function api(url,options={}){const r=await fetch('/api'+url,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...options});let d;try{d=await r.json()}catch{d={error:'Respuesta inesperada'}}if(!r.ok)throw Error(d.error||'Ocurrió un error');return d;}
+function checkoutNotice(message,type='error'){
+ const box=$('#checkoutResult');
+ box.textContent=message||'';
+ box.hidden=!message;
+ box.classList.toggle('is-error',type==='error'&&!!message);
+ box.classList.toggle('is-success',type==='success'&&!!message);
+ box.setAttribute('role',type==='error'?'alert':'status');
+ box.setAttribute('aria-live',type==='error'?'assertive':'polite');
+}
+function showCheckoutError(error){
+ const data=error?.data||{};
+ const parts=[error?.message||'No fue posible completar el pago.'];
+ if(data.detail)parts.push(data.detail);
+ if(data.nextStep)parts.push('Qué hacer: '+data.nextStep);
+ if(data.reference)parts.push('Referencia de soporte: '+data.reference);
+ else if(error?.status>=500)parts.push('Si el problema continúa, conserva la hora del intento y consulta con el comercio el estado del cobro antes de volver a pagar.');
+ checkoutNotice(parts.join('\n\n'),'error');
+}
+async function api(url,options={}){const r=await fetch('/api'+url,{credentials:'same-origin',headers:{'Content-Type':'application/json'},...options});let d;try{d=await r.json()}catch{d={error:'Respuesta inesperada'}}if(!r.ok){const error=new Error(d.error||'Ocurrió un error');error.status=r.status;error.data=d;throw error;}return d;}
 function notify(s){const x=$('#toast');x.textContent=s;x.classList.add('show');setTimeout(()=>x.classList.remove('show'),5000);}
 let activeNotification=null,pendingTermsContract=null;
 function closeNotification(){const overlay=$('#notificationOverlay');if(overlay)overlay.hidden=true;activeNotification=null;}
@@ -628,7 +646,7 @@ $('#depositForm').onsubmit=async e=>{
 
 async function refreshCheckout(){
  const id=location.pathname.split('/')[2],demo=id==='demo';
- $('#checkoutResult').textContent='';
+ checkoutNotice('','success');
  $('#checkoutDemoNotice').hidden=!demo;
  $('#checkoutView .checkout-shell').classList.toggle('demo-mode',demo);
  if(demo){
@@ -654,7 +672,7 @@ async function refreshCheckout(){
    $('#checkoutAccountForm').hidden=true;
   }
  }catch(e){
-  $('#checkoutResult').textContent=e.message;
+  showCheckoutError(e);
   $('#checkoutPayMethods').hidden=true;
   $('#checkoutForm').hidden=true;
   $('#checkoutAccountForm').hidden=true;
@@ -674,9 +692,9 @@ $('#checkoutForm').onsubmit=async e=>{
   form.reset();
   await refreshCheckout();
   const reward=Number(r.cashback)>0?' · Cashback acreditado: $'+Number(r.cashback).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN':'';
-  $('#checkoutResult').textContent='Pago aprobado con tarjeta Aurora. Referencia: '+r.reference+reward;
+  checkoutNotice('Pago aprobado con tarjeta Aurora. Referencia: '+r.reference+reward,'success');
  }catch(err){
-  $('#checkoutResult').textContent=err.message;
+  showCheckoutError(err);
  }finally{btn.disabled=false;}
 };
 $('#checkoutAccountForm').onsubmit=async e=>{
@@ -689,7 +707,7 @@ $('#checkoutAccountForm').onsubmit=async e=>{
   form.reset();
   await refreshCheckout();
   const reward=Number(r.cashback)>0?' · Cashback acreditado: $'+Number(r.cashback).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN':'';
-  $('#checkoutResult').textContent='Pago aprobado desde tu cuenta Aurora. Referencia: '+r.reference+reward;
+  checkoutNotice('Pago aprobado desde tu cuenta Aurora. Referencia: '+r.reference+reward,'success');
  }catch(err){
   $('#checkoutResult').textContent=err.message;
  }finally{btn.disabled=false;}
