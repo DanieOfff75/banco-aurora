@@ -543,3 +543,7 @@ html[data-theme="dark"] .notification-tag.critical{background:#4b252e;color:#ffc
 html[data-theme="dark"] .notification-tag.success{background:#173c32;color:#b9f1d7}
 html[data-theme="dark"] .card-lock-button{background:#472c32;color:#ffc4c4}
 html[data-theme="dark"] .card-unlock-button{background:#173c32;color:#b9f1d7}
+
+html[data-theme="dark"] .credential-result{background:#17372f;border-color:#2c6653;color:#d8f6e8}
+html[data-theme="dark"] .credential-result strong{color:#e6fff2}
+html[data-theme="dark"] .history-item small{color:#9eb2c7}
