@@ -547,3 +547,10 @@ html[data-theme="dark"] .card-unlock-button{background:#173c32;color:#b9f1d7}
 html[data-theme="dark"] .credential-result{background:#17372f;border-color:#2c6653;color:#d8f6e8}
 html[data-theme="dark"] .credential-result strong{color:#e6fff2}
 html[data-theme="dark"] .history-item small{color:#9eb2c7}
+
+html[data-theme="dark"] .header{background:#0b1728;border-bottom-color:#263b52;color:#eaf4ff}
+html[data-theme="dark"] .panel{background:#111f33;border-color:#2c4358;color:#eaf4ff;box-shadow:0 8px 28px #0004}
+html[data-theme="dark"] .checkout-shell{background:#101e32;border-color:#2e465c;color:#eaf4ff}
+html[data-theme="dark"] .staff-tab{background:#13263a;border-color:#344d63;color:#c9d9e8}
+html[data-theme="dark"] .staff-tab.active{background:#1b3b4b;border-color:#4d8b8b;color:#e8ffff}
+html[data-theme="dark"] .float-pill{background:#14263a;color:#edf6ff;border:1px solid #334b61;box-shadow:0 12px 28px #0005}
