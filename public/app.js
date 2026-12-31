@@ -706,6 +706,7 @@ $('#checkoutForm').onsubmit=async e=>{
  e.preventDefault();
  const form=e.currentTarget,btn=form.querySelector('button');
  btn.disabled=true;
+ checkoutNotice('Estamos verificando la autorización con Banco Aurora. No cierres esta ventana ni vuelvas a enviar el pago.','pending');
  const id=location.pathname.split('/')[2];
  try{
   const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize-card',{method:'POST',body:JSON.stringify(formObject(form))});
@@ -721,6 +722,7 @@ $('#checkoutAccountForm').onsubmit=async e=>{
  e.preventDefault();
  const form=e.currentTarget,btn=form.querySelector('button');
  btn.disabled=true;
+ checkoutNotice('Estamos verificando la autorización desde tu cuenta Aurora. No vuelvas a enviar la operación.','pending');
  const id=location.pathname.split('/')[2];
  try{
   const r=await api('/checkout/'+encodeURIComponent(id)+'/authorize-account',{method:'POST',body:JSON.stringify(formObject(form))});
