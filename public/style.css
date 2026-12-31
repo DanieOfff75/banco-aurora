@@ -633,3 +633,13 @@ html[data-theme="dark"] .checkout-demo-notice p{color:#c2d9ce}
 html[data-theme="dark"] .checkout-shell.demo-mode{background:#12243a;border-color:#40576c;color:#edf6fb;box-shadow:0 25px 80px #0005}
 html[data-theme="dark"] .checkout-shell.demo-mode .checkout-brand{border-color:#344b61}
 html[data-theme="dark"] .checkout-shell.demo-mode .checkout-order{background:#172d42;border-color:#3b5368}
+
+.branch-merchant-request{padding:22px;margin:18px 0 25px;border:1px solid var(--line);border-radius:16px;background:var(--surface-raised,#fff)}
+.branch-merchant-request>p{font-size:12px;color:var(--muted);line-height:1.7}
+.merchant-contract-terms{padding:16px;border:1px solid var(--line);border-radius:13px;background:var(--surface,#f7faf9);font-size:12px}
+.merchant-contract-terms ul{padding-left:20px;line-height:1.8;color:var(--muted)}
+.merchant-terms-accept{display:flex;align-items:flex-start;gap:10px;margin-top:12px;font-weight:700;color:var(--text)}
+.merchant-terms-accept input{width:auto;margin-top:3px}
+html[data-theme="dark"] .branch-merchant-request,html[data-theme="dark"] .merchant-contract-terms{background:#14263a;border-color:#3b5268;color:#eaf4f7}
+html[data-theme="dark"] .merchant-contract-terms ul{color:#b7c9d6}
+html[data-theme="dark"] .merchant-terms-accept{color:#eaf4f7}
