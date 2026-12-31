@@ -617,3 +617,19 @@ html[data-theme="dark"] .product-kicker{color:#9db3b8}
 html[data-theme="dark"] .product-featured .product-kicker{color:#b8d2c9}
 @media(max-width:900px){.products-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.gateway-process{grid-template-columns:1fr;gap:30px}.gateway-marketing{grid-template-columns:1fr}.gateway-preview{justify-self:start}}
 @media(max-width:600px){.gateway-marketing,.products-catalog{padding-top:65px;padding-bottom:65px}.marketing-points{grid-template-columns:1fr}.products-heading{display:block}.products-grid{grid-template-columns:1fr}.process-steps{grid-template-columns:1fr}.gateway-preview{padding:20px}.gateway-process{padding:65px 22px}.nav{gap:12px;font-size:11px}}
+
+.checkout-demo-notice{margin:16px 0;padding:15px 17px;border:1px solid #d8e5dd;border-radius:13px;background:#eff7f1;color:#31594b}
+.checkout-demo-notice b{font-size:10px;letter-spacing:.12em;color:#237557}
+.checkout-demo-notice p{font-size:12px;line-height:1.65;margin:7px 0;color:#506c60}
+.checkout-demo-notice a{font-size:11px;font-weight:800;color:#245b4d}
+.checkout-shell.demo-mode{border:1px solid #d7e1dc;box-shadow:0 25px 80px #183b3220}
+.checkout-shell.demo-mode .checkout-brand{border-bottom:1px solid #e4ebe7;padding-bottom:20px}
+.checkout-shell.demo-mode h2{font-size:clamp(27px,4vw,36px);letter-spacing:-.035em}
+.checkout-shell.demo-mode .checkout-order{background:#f7faf8;border:1px solid #e1e9e4;border-radius:14px;padding:20px}
+.checkout-shell.demo-mode .checkout-order>div{font-size:34px;font-weight:800;letter-spacing:-.04em}
+html[data-theme="dark"] .checkout-demo-notice{background:#16382f;border-color:#356452;color:#d6f5e6}
+html[data-theme="dark"] .checkout-demo-notice b,html[data-theme="dark"] .checkout-demo-notice a{color:#9be1c2}
+html[data-theme="dark"] .checkout-demo-notice p{color:#c2d9ce}
+html[data-theme="dark"] .checkout-shell.demo-mode{background:#12243a;border-color:#40576c;color:#edf6fb;box-shadow:0 25px 80px #0005}
+html[data-theme="dark"] .checkout-shell.demo-mode .checkout-brand{border-color:#344b61}
+html[data-theme="dark"] .checkout-shell.demo-mode .checkout-order{background:#172d42;border-color:#3b5368}
