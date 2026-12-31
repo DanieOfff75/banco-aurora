@@ -58,7 +58,7 @@
     const r=await api('/business/gateway/intents',{method:'POST',body:JSON.stringify({accountId:d.account.account_id,agreementNo:d.contract.merchantKey,amount:form.elements.amount.value})});
     const node=$('#bgNewLink');node.innerHTML='<div class="panel"><strong>Nuevo enlace de pago</strong><p>$'+Number(r.amount).toLocaleString('es-MX',{minimumFractionDigits:2})+' MXN · vence '+esc(new Date(r.expiresAt).toLocaleString('es-MX'))+'</p><label>URL completa<input class="full-row" readonly value="'+esc(r.checkoutUrl)+'"></label><a class="primary" target="_blank" rel="noopener noreferrer" href="'+esc(r.checkoutUrl)+'">Abrir enlace</a><div id="bgQr" class="qr-preview mt-3"></div></div>';
     try{const qr=await import('https://cdn.jsdelivr.net/npm/qrcode@1.5.4/+esm');const img=document.createElement('img');img.alt='Código QR del enlace de pago';img.width=220;img.height=220;img.src=await qr.toDataURL(r.checkoutUrl,{width:440,margin:3});$('#bgQr').replaceChildren(img);}catch{$('#bgQr').textContent='El enlace está listo; el QR no pudo generarse en este navegador.';}
-    await load(agreementNo);
+    notify('Nuevo enlace creado. El QR y la URL están listos para compartir. Actualiza el panel cuando quieras consultar el historial.');
    }catch(ex){notify(ex.message);}finally{btn.disabled=false;}
   };
  }
