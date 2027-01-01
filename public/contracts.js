@@ -87,7 +87,7 @@ html,body{margin:0;background:#fff;color:#243746;font-family:Georgia,"Times New 
 .aurora-account-credential small{display:block;margin-top:4mm;text-align:center;color:#b8c7d9;font:7px/1.5 Arial,sans-serif}
 @media screen{body{background:#e9eef1;padding:12mm 0}.aurora-contract-paper{background:#fff;box-shadow:0 8px 34px #102a4320}.contract-cover{min-height:245mm}}
 @media print{.aurora-contract-paper{max-width:none}.contract-cover{min-height:255mm}.contract-chapter h3,.contract-important,.aurora-account-credential{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
-
+`;
 function printContract(){
  if(!current)return;
  const page='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contrato '+esc(current.folio)+'</title><style>'+printStyle+'</style></head><body>'+documentHtml(current)+'</body></html>';
