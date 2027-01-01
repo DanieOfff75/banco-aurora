@@ -13,7 +13,7 @@ function startup(path='/'){
   if(!cache.has(id)){
    const el={id,dataset:{},hidden:false,textContent:'',innerHTML:'',style:{},value:'',
     classList:{add(){},remove(){},toggle(){}},setAttribute(){},scrollIntoView(){},focus(){},
-    querySelector(){return {disabled:false}},querySelectorAll(){return []},replaceChildren(){},addEventListener(){},reset(){},
+    querySelector(){const child=node(id+'-child');child.disabled=false;return child},querySelectorAll(){return []},replaceChildren(){},addEventListener(){},reset(){},
     elements:new Proxy({kind:{value:'personal'},accountKind:{value:'checking'},wantsCard:{value:'no'}},
       {get(target,key){return target[key]||(target[key]={value:'',addEventListener(){},removeEventListener(){}})}})};
    cache.set(id,el);
