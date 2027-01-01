@@ -375,7 +375,7 @@ app.get('/api/staff/access-recovery/:id/office.pdf',auth,role('staff'),guardPass
  const W=doc.page.width,L=54,R=54,CW=W-L-R;
  function fit(value,x,y,w,h,o={}){
   const font=o.font||'Helvetica',min=o.min||7;let size=o.size||9,t=String(value??'—').replace(/\\s+/g,' ').trim()||'—';
-  doc.font(font);const height=v=>doc.heightOfString(v,{width:w,font,lineGap:o.lineGap??1});
+  const height=v=>{doc.font(font).fontSize(size);return doc.heightOfString(v,{width:w,font,lineGap:o.lineGap??1});};
   while(size>min&&height(t)>h)size-=.25;
   while(t.length>1&&height(t)>h)t=t.slice(0,-1);
   if(t.length<String(value??'').length)t=t.trimEnd()+'…';
