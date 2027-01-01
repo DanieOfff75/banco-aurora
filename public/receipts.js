@@ -122,10 +122,13 @@ export function configureReceipts(api,notify){
   const info=document.createElement('div');info.className='proof-category';info.textContent=deposit?'COMPROBANTE DE VENTANILLA':'COMPROBANTE DIGITAL DE TRANSFERENCIA';
   const hero=document.createElement('div');hero.className='proof-hero';hero.textContent=fmtMoney(r.amount);
   const rows=document.createElement('div');rows.className='proof-rows';
+  const table=document.createElement('table');table.className='proof-table';
+  const body=document.createElement('tbody');
   for(const [label,value] of dataRows(r).filter(x=>x[0]!=='Importe')){
-   const item=document.createElement('div');item.className='proof-row';
-   const a=document.createElement('span'),b=document.createElement('strong');a.textContent=label;b.textContent=String(value||'—');item.append(a,b);rows.append(item);
+   const item=document.createElement('tr');
+   const a=document.createElement('th'),b=document.createElement('td');a.scope='row';a.textContent=label;b.textContent=String(value||'—');item.append(a,b);body.append(item);
   }
+  table.append(body);rows.append(table);
   const foot=document.createElement('div');foot.className='proof-footer';
   foot.textContent='Conserva este comprobante para futuras consultas. Simulación financiera: no representa fondos reales.';
   ticket.append(brand,info,status,hero,rows,foot);
