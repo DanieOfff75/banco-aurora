@@ -367,121 +367,68 @@ app.post('/api/staff/access-recovery/:id/reject',auth,role('staff'),guardPasswor
 app.get('/api/staff/access-recovery/:id/office.pdf',auth,role('staff'),guardPassword,async(req,res)=>{try{
  const id=String(req.params.id||'');
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))fail('Folio de trámite inválido',422);
- const found=await pool.query(`SELECT ar.id,ar.folio,ar.reason,ar.status,ar.created_at,c.legal_name,c.contact_email,a.account_no,a.branch_account_no
-  FROM access_recovery_requests ar JOIN customers c ON c.id=ar.customer_id JOIN accounts a ON a.id=ar.account_id WHERE ar.id=$1 LIMIT 1`,[id]);
+ const found=await pool.query(\`SELECT ar.id,ar.folio,ar.reason,ar.status,ar.created_at,c.legal_name,c.contact_email,a.account_no,a.branch_account_no FROM access_recovery_requests ar JOIN customers c ON c.id=ar.customer_id JOIN accounts a ON a.id=ar.account_id WHERE ar.id=$1 LIMIT 1\`,[id]);
  const row=found.rows[0];if(!row)fail('Trámite de recuperación no encontrado',404);
- const margins={top:48,bottom:52,left:54,right:54};
- const doc=new PDFDocument({size:'A4',margins,info:{Title:'Oficio de recuperación '+row.folio,Author:'Banco Aurora · Simulador',Subject:'Solicitud de recuperación de acceso'}});
- res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition',`attachment; filename="Oficio-${row.folio}.pdf"`);res.setHeader('Cache-Control','no-store, private');res.setHeader('X-Content-Type-Options','nosniff');doc.pipe(res);
- const navy='#17334A',teal='#167B78',gold='#B69A50',muted='#667987',line='#D5DDE3',ink='#243746',pale='#F3F7F8',white='#FFFFFF';
- const width=doc.page.width-margins.left-margins.right;
- function header(kicker,title,page){
-  doc.rect(0,0,doc.page.width,8).fill(navy);doc.rect(0,8,doc.page.width,2).fill(gold);
-  doc.fillColor(navy).font('Helvetica-Bold').fontSize(17).text('BANCO AURORA',{align:'center',characterSpacing:1.2});
-  doc.moveDown(.15);doc.fillColor(teal).font('Helvetica-Bold').fontSize(7.5).text('SERVICIOS DE ATENCIÓN Y SEGURIDAD · ENTORNO DE SIMULACIÓN',{align:'center',characterSpacing:.7});
-  doc.moveDown(.65);doc.fillColor(navy).font('Helvetica-Bold').fontSize(14).text(title,{align:'center'});
-  doc.moveDown(.25);doc.fillColor(teal).font('Helvetica-Bold').fontSize(8).text('FOLIO '+row.folio+'     ·     DOCUMENTO '+page+' DE 2',{align:'center',characterSpacing:.65});
-  doc.moveDown(.8);
+ const doc=new PDFDocument({size:'A4',margin:0,info:{Title:'Oficio de recuperación '+row.folio,Author:'Banco Aurora · Simulador',Subject:'Solicitud de recuperación de acceso'}});
+ res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition',\`attachment; filename="Oficio-\${row.folio}.pdf"\`);res.setHeader('Cache-Control','no-store, private');res.setHeader('X-Content-Type-Options','nosniff');doc.pipe(res);
+ const navy='#17334A',teal='#167B78',gold='#B69A50',muted='#667987',border='#D5DDE3',ink='#243746',pale='#F3F7F8',white='#FFFFFF';
+ const W=doc.page.width,L=54,R=54,CW=W-L-R;
+ function fit(value,x,y,w,h,o={}){
+  const font=o.font||'Helvetica',min=o.min||7;let size=o.size||9,t=String(value??'—').replace(/\\s+/g,' ').trim()||'—';
+  doc.font(font);const height=v=>doc.heightOfString(v,{width:w,font,lineGap:o.lineGap??1});
+  while(size>min&&height(t)>h)size-=.25;
+  while(t.length>1&&height(t)>h)t=t.slice(0,-1);
+  if(t.length<String(value??'').length)t=t.trimEnd()+'…';
+  doc.font(font).fontSize(size).fillColor(o.color||ink).text(t,x,y,{width:w,align:o.align||'left',lineGap:o.lineGap??1});
  }
- function footer(page){
-  const y=doc.page.height-34;
-  doc.moveTo(margins.left,y-8).lineTo(doc.page.width-margins.right,y-8).lineWidth(.7).stroke(line);
-  doc.fillColor(muted).font('Helvetica').fontSize(7).text('BANCO AURORA · SIMULADOR · NO ES UNA INSTITUCIÓN FINANCIERA AUTORIZADA',margins.left,y,{width:width*.72});
-  doc.text(row.folio+'  ·  '+page+'/2',margins.left+width*.72,y,{width:width*.28,align:'right'});
+ function header(title,n){
+  doc.rect(0,0,W,9).fill(navy);doc.rect(0,9,W,2).fill(gold);
+  fit('BANCO AURORA',L,28,CW,25,{font:'Helvetica-Bold',size:18,min:18,align:'center',color:navy});
+  fit('SERVICIOS DE ATENCIÓN Y SEGURIDAD · ENTORNO DE SIMULACIÓN',L,56,CW,12,{font:'Helvetica-Bold',size:7.5,min:7.5,align:'center',color:teal});
+  fit(title,L,81,CW,22,{font:'Helvetica-Bold',size:13,min:12,align:'center',color:navy});
+  fit('FOLIO '+row.folio+' · DOCUMENTO '+n+' DE 2',L,107,CW,13,{font:'Helvetica-Bold',size:8,min:8,align:'center',color:teal});
+  doc.moveTo(L,132).lineTo(W-R,132).lineWidth(.8).stroke(gold);
  }
- function section(title){
-  doc.moveDown(.45);doc.fillColor(navy).font('Helvetica-Bold').fontSize(8.5).text(title.toUpperCase(),{characterSpacing:.45});
-  const y=doc.y+4;doc.moveTo(margins.left,y).lineTo(doc.page.width-margins.right,y).lineWidth(.65).stroke(line);doc.moveDown(.65);
+ function footer(n){
+  doc.moveTo(L,801).lineTo(W-R,801).lineWidth(.6).stroke(border);
+  fit('BANCO AURORA · SIMULADOR · NO ES UNA INSTITUCIÓN FINANCIERA AUTORIZADA',L,810,CW*.76,12,{size:6.8,min:6.8,color:muted});
+  fit(row.folio+' · '+n+'/2',L+CW*.76,810,CW*.24,12,{size:6.8,min:6.8,align:'right',color:muted});
  }
- function paragraph(value,{size=9,align='justify',color=ink,lineGap=3}={}){
-  doc.fillColor(color).font('Helvetica').fontSize(size).text(String(value||'—'),{width,align,lineGap});
-  doc.moveDown(.42);
+ function section(label,y){fit(label.toUpperCase(),L,y,CW,13,{font:'Helvetica-Bold',size:8.2,min:8.2,color:navy});doc.moveTo(L,y+18).lineTo(W-R,y+18).lineWidth(.55).stroke(border);}
+ function paragraph(value,x,y,w,h,o={}){fit(value,x,y,w,h,{size:o.size||8.7,min:o.min||7.2,align:o.align||'justify',color:o.color||ink,lineGap:o.lineGap??2});}
+ function grid(items,y){
+  const gap=12,bw=(CW-gap)/2,bh=53;
+  items.forEach((v,i)=>{const x=L+(i%2)*(bw+gap),top=y+Math.floor(i/2)*(bh+8);doc.roundedRect(x,top,bw,bh,4).fillAndStroke(pale,border);fit(v.label.toUpperCase(),x+8,top+8,bw-16,10,{font:'Helvetica-Bold',size:6.8,min:6.8,align:'center',color:muted});fit(v.value||'No disponible',x+10,top+23,bw-20,23,{font:'Helvetica-Bold',size:9,min:7,align:'center'});});
  }
- function fieldGrid(items,columns=2){
-  const gap=10;
-  for(let i=0;i<items.length;i+=columns){
-   const rowItems=items.slice(i,i+columns),rowCols=rowItems.length;
-   const colW=(width-gap*(rowCols-1))/rowCols,rowY=doc.y;
-   doc.font('Helvetica-Bold').fontSize(9);
-   const rowH=Math.max(46,...rowItems.map(item=>Math.max(18,doc.heightOfString(String(item.value||'No disponible'),{width:colW-18,lineGap:1})+24)));
-   rowItems.forEach((item,j)=>{
-    const x=margins.left+j*(colW+gap),y=rowY;
-    doc.roundedRect(x,y,colW,rowH,4).fillAndStroke(pale,line);
-    doc.fillColor(muted).font('Helvetica-Bold').fontSize(7).text(item.label.toUpperCase(),x+8,y+7,{width:colW-16,align:'center',characterSpacing:.35});
-    doc.fillColor(ink).font('Helvetica-Bold').fontSize(9).text(String(item.value||'No disponible'),x+8,y+21,{width:colW-16,align:'center',lineGap:1});
-   });
-   doc.y=rowY+rowH+7;
-  }
- }
- function signaturePair(leftLabel,rightLabel){
-  const y=doc.y+34,half=(width-30)/2;
-  doc.moveTo(margins.left,y).lineTo(margins.left+half,y).lineWidth(.7).stroke('#526574');
-  doc.moveTo(margins.left+half+30,y).lineTo(doc.page.width-margins.right,y).lineWidth(.7).stroke('#526574');
-  doc.fillColor(muted).font('Helvetica').fontSize(7.5).text(leftLabel,margins.left,y+6,{width:half,align:'center'});
-  doc.text(rightLabel,margins.left+half+30,y+6,{width:half,align:'center'});
- }
- header('ATENCIÓN AL CLIENTE','SOLICITUD FORMAL DE RECUPERACIÓN DE ACCESO',1);
- doc.fillColor(muted).font('Helvetica').fontSize(8).text('Fecha de emisión: '+new Date(row.created_at).toLocaleString('es-MX',{dateStyle:'long',timeStyle:'short'}),{align:'right'});
- doc.moveDown(.65);doc.fillColor(navy).font('Helvetica-Bold').fontSize(9.5).text('A LA GERENCIA DE ATENCIÓN Y SEGURIDAD DE BANCO AURORA');
- doc.fillColor(ink).font('Helvetica').fontSize(9).text('Presente.');
- doc.moveDown(.45);
- paragraph('Por medio del presente, la persona titular solicita formalmente la recuperación del acceso a su cuenta dentro del entorno digital de Banco Aurora, mediante el procedimiento interno de identificación, revisión documental y autorización de sucursal.');
- doc.fillColor(teal).font('Helvetica-Bold').fontSize(7.5).text('ASUNTO',{characterSpacing:.6});
- doc.fillColor(ink).font('Helvetica').fontSize(9).text('Solicitud de recuperación de credenciales y renovación de factores de autenticación.');
- section('I. Identificación del titular y referencia del trámite');
- fieldGrid([
-  {label:'Nombre completo',value:row.legal_name},
-  {label:'Correo registrado',value:row.contact_email},
-  {label:'Cuenta asociada',value:'•••• '+String(row.account_no||'').slice(-4)},
-  {label:'Folio de seguimiento',value:row.folio}
- ]);
- section('II. Motivo de la solicitud');
- paragraph(row.reason||'No especificado',{size:9.2});
- section('III. Declaración del titular');
- paragraph('Declaro que solicito voluntariamente la recuperación del acceso asociado a la cuenta señalada y que la información asentada corresponde a mi solicitud. Autorizo que, una vez revisada y aprobada la evidencia, se invaliden las sesiones digitales anteriores y se restablezcan los factores de autenticación conforme al procedimiento de seguridad de Banco Aurora.',{size:8.8});
- paragraph('Reconozco que estableceré personalmente una contraseña nueva en el portal seguro mediante un código temporal de un solo uso entregado por separado. La contraseña, el NIP, la Clave Polar y los códigos de autenticación nunca deberán escribirse en este oficio.',{size:8.8});
- const callY=doc.y+2;
- doc.roundedRect(margins.left,callY,width,39,4).fillAndStroke('#F8F5EB','#DCCB9B');
- doc.fillColor('#806B34').font('Helvetica-Bold').fontSize(7.5).text('MEDIDA DE SEGURIDAD',margins.left+8,callY+7,{width:width-16,align:'center'});
- doc.fillColor(ink).font('Helvetica').fontSize(7.5).text('El código temporal vence en 20 minutos y solo permite iniciar el procedimiento una vez. Este documento no contiene contraseñas ni códigos secretos.',margins.left+12,callY+19,{width:width-24,align:'center'});
- doc.y=callY+48;signaturePair('FIRMA AUTÓGRAFA DEL TITULAR','NOMBRE Y FIRMA DEL OPERADOR DE SUCURSAL');footer(1);
- doc.addPage({size:'A4',margins});
- header('CONTROL DOCUMENTAL','CONSTANCIA DE REVISIÓN Y VALIDACIÓN',2);
- paragraph('Esta hoja complementa la solicitud de recuperación. El personal de sucursal verificará que el documento firmado corresponda al folio abierto y que la evidencia se encuentre íntegra, legible y asociada al titular correcto.',{size:9});
- section('IV. Lista de verificación documental');
- const checks=[
-  'Identidad del titular contrastada con el expediente registrado.',
-  'Cuenta localizada y estado operativo confirmado.',
-  'Firma del titular presente y legible.',
-  'Folio del oficio coincide con el folio electrónico.',
-  'Evidencia digital cargada y asociada al expediente.',
-  'Autorización del operador realizada con su autenticador.'
- ];
- for(const item of checks){
-  const y=doc.y+2;doc.rect(margins.left+2,y,9,9).lineWidth(.8).stroke('#8A9AA3');
-  doc.fillColor(ink).font('Helvetica').fontSize(8.5).text(item,margins.left+18,y-1,{width:width-20});
-  doc.y=Math.max(doc.y,y+17);doc.moveDown(.15);
- }
- section('V. Resultado de la revisión');
- const resultY=doc.y,boxGap=8,boxW=(width-boxGap*2)/3;
- ['APROBADO','RECHAZADO','PENDIENTE'].forEach((label,i)=>{
-  const x=margins.left+i*(boxW+boxGap);doc.roundedRect(x,resultY,boxW,29,4).fillAndStroke(pale,line);
-  doc.fillColor(navy).font('Helvetica-Bold').fontSize(8).text('[   ]  '+label,x+5,resultY+10,{width:boxW-10,align:'center'});
- });
- doc.y=resultY+38;
- fieldGrid([
-  {label:'Fecha y hora de revisión',value:'________________________________'},
-  {label:'Nombre del operador',value:'________________________________'},
-  {label:'Identificador de sucursal',value:'________________________________'}
- ],2);
- section('VI. Observaciones del operador');
- const obsY=doc.y;doc.roundedRect(margins.left,obsY,width,64,4).fillAndStroke(white,line);
- for(let i=1;i<=3;i++)doc.moveTo(margins.left+10,obsY+i*17).lineTo(doc.page.width-margins.right-10,obsY+i*17).lineWidth(.4).stroke(line);
- doc.y=obsY+73;
- section('VII. Registro electrónico y custodia');
- paragraph('El sistema conservará el folio, la huella SHA-256 de la evidencia, el estado del trámite, la fecha de autorización y el identificador del operador. La evidencia se almacena con acceso restringido y no se publica.',{size:8.4});
- paragraph('El código temporal no debe anotarse ni conservarse fuera del procedimiento autorizado. Al completar la recuperación, las sesiones previas quedarán invalidadas y el cliente deberá configurar su autenticador y activar nuevamente su Clave Polar.',{size:8.4});
- signaturePair('REVISIÓN DOCUMENTAL','AUTORIZACIÓN DE SUCURSAL');footer(2);doc.end();
+ function signatures(y,a,b){const gap=30,half=(CW-gap)/2;doc.moveTo(L,y).lineTo(L+half,y).lineWidth(.7).stroke('#526574');doc.moveTo(L+half+gap,y).lineTo(W-R,y).lineWidth(.7).stroke('#526574');fit(a,L,y+7,half,17,{size:7.1,min:7.1,align:'center',color:muted});fit(b,L+half+gap,y+7,half,17,{size:7.1,min:7.1,align:'center',color:muted});}
+ // Página 1
+ header('SOLICITUD FORMAL DE RECUPERACIÓN DE ACCESO',1);
+ fit('Fecha de emisión: '+new Date(row.created_at).toLocaleString('es-MX',{dateStyle:'long',timeStyle:'short'}),L,148,CW,12,{size:7.8,min:7.8,align:'right',color:muted});
+ fit('A LA GERENCIA DE ATENCIÓN Y SEGURIDAD DE BANCO AURORA',L,171,CW,14,{font:'Helvetica-Bold',size:9,min:9,color:navy});fit('Presente.',L,190,CW,13,{size:9,min:9});
+ paragraph('Por medio del presente, la persona titular solicita formalmente la recuperación del acceso a su cuenta dentro del entorno digital de Banco Aurora, mediante el procedimiento interno de identificación, revisión documental y autorización de sucursal.',L,214,CW,42,{size:8.7,min:7.6});
+ fit('ASUNTO',L,265,CW,10,{font:'Helvetica-Bold',size:7.2,min:7.2,color:teal});paragraph('Solicitud de recuperación de credenciales y renovación de factores de autenticación.',L,280,CW,22,{size:8.7,min:8,align:'left'});
+ section('I. Identificación del titular y referencia del trámite',316);
+ grid([{label:'Nombre completo',value:row.legal_name},{label:'Correo registrado',value:row.contact_email},{label:'Cuenta asociada',value:'•••• '+String(row.account_no||'').slice(-4)},{label:'Folio de seguimiento',value:row.folio}],342);
+ section('II. Motivo de la solicitud',472);paragraph(row.reason||'No especificado',L,497,CW,37,{size:8.7,min:7.4});
+ section('III. Declaración del titular',544);
+ paragraph('Declaro que solicito voluntariamente la recuperación del acceso asociado a la cuenta señalada y que la información asentada corresponde a mi solicitud. Autorizo que, una vez revisada y aprobada la evidencia, se invaliden las sesiones digitales anteriores y se restablezcan los factores de autenticación conforme al procedimiento de seguridad de Banco Aurora.',L,569,CW,45,{size:8,min:7.1});
+ paragraph('Reconozco que estableceré personalmente una contraseña nueva en el portal seguro mediante un código temporal de un solo uso entregado por separado. La contraseña, el NIP, la Clave Polar y los códigos de autenticación nunca deberán escribirse en este oficio.',L,618,CW,39,{size:8,min:7.1});
+ doc.roundedRect(L,666,CW,43,4).fillAndStroke('#F8F5EB','#DCCB9B');fit('MEDIDA DE SEGURIDAD',L+9,674,CW-18,10,{font:'Helvetica-Bold',size:7.1,min:7.1,align:'center',color:'#806B34'});
+ paragraph('El código temporal vence en 20 minutos y solo permite iniciar el procedimiento una vez. Este documento no contiene contraseñas ni códigos secretos.',L+14,689,CW-28,15,{size:7,min:6.8,align:'center'});
+ signatures(758,'FIRMA AUTÓGRAFA DEL TITULAR','NOMBRE Y FIRMA DEL OPERADOR DE SUCURSAL');footer(1);
+ // Página 2
+ doc.addPage({size:'A4',margin:0});header('CONSTANCIA DE REVISIÓN Y VALIDACIÓN',2);
+ paragraph('Esta hoja complementa la solicitud de recuperación. El personal de sucursal verificará que el documento firmado corresponda al folio abierto y que la evidencia se encuentre íntegra, legible y asociada al titular correcto.',L,151,CW,34,{size:8.6,min:7.6});
+ section('IV. Lista de verificación documental',198);
+ const checks=['Identidad del titular contrastada con el expediente registrado.','Cuenta localizada y estado operativo confirmado.','Firma del titular presente y legible.','Folio del oficio coincide con el folio electrónico.','Evidencia digital cargada y asociada al expediente.','Autorización del operador realizada con su autenticador.'];
+ checks.forEach((v,i)=>{const y=225+i*33;doc.roundedRect(L+2,y,10,10,1).lineWidth(.75).stroke('#8A9AA3');paragraph(v,L+22,y-1,CW-24,21,{size:8.1,min:7.4,align:'left'});doc.moveTo(L+22,y+25).lineTo(W-R,y+25).lineWidth(.35).stroke(border);});
+ section('V. Resultado de la revisión',443);
+ const gap=9,bw=(CW-gap*2)/3;['APROBADO','RECHAZADO','PENDIENTE'].forEach((v,i)=>{const x=L+i*(bw+gap);doc.roundedRect(x,468,bw,31,4).fillAndStroke(pale,border);fit('[   ] '+v,x+5,478,bw-10,12,{font:'Helvetica-Bold',size:7.5,min:7.1,align:'center',color:navy});});
+ grid([{label:'Fecha y hora de revisión',value:'________________________'},{label:'Nombre del operador',value:'________________________'},{label:'Identificador de sucursal',value:'________________________'}],514);
+ section('VI. Observaciones del operador',645);doc.roundedRect(L,669,CW,54,4).fillAndStroke(white,border);doc.moveTo(L+10,687).lineTo(W-R-10,687).lineWidth(.4).stroke(border);doc.moveTo(L+10,705).lineTo(W-R-10,705).lineWidth(.4).stroke(border);
+ section('VII. Registro electrónico y custodia',737);
+ paragraph('El sistema conservará el folio, la huella SHA-256 de la evidencia, el estado del trámite, la fecha de autorización y el identificador del operador. La evidencia se almacena con acceso restringido y no se publica.',L,759,CW,25,{size:7.1,min:6.8});
+ signatures(788,'REVISIÓN DOCUMENTAL','AUTORIZACIÓN DE SUCURSAL');footer(2);doc.end();
  }catch(e){err(res,e);}});
 app.post('/api/recover-access',throttle,async(req,res)=>{try{
  const token=String(req.body?.token||''),password=req.body?.newPassword;
