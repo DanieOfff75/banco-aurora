@@ -398,18 +398,19 @@ app.get('/api/staff/access-recovery/:id/office.pdf',auth,role('staff'),guardPass
   doc.moveDown(.42);
  }
  function fieldGrid(items,columns=2){
-  const gap=10,colW=(width-gap*(columns-1))/columns;
+  const gap=10;
   for(let i=0;i<items.length;i+=columns){
-   const rowItems=items.slice(i,i+columns);
+   const rowItems=items.slice(i,i+columns),rowCols=rowItems.length;
+   const colW=(width-gap*(rowCols-1))/rowCols,rowY=doc.y;
    doc.font('Helvetica-Bold').fontSize(9);
    const rowH=Math.max(46,...rowItems.map(item=>Math.max(18,doc.heightOfString(String(item.value||'No disponible'),{width:colW-18,lineGap:1})+24)));
    rowItems.forEach((item,j)=>{
-    const x=margins.left+j*(colW+gap),y=doc.y;
+    const x=margins.left+j*(colW+gap),y=rowY;
     doc.roundedRect(x,y,colW,rowH,4).fillAndStroke(pale,line);
     doc.fillColor(muted).font('Helvetica-Bold').fontSize(7).text(item.label.toUpperCase(),x+8,y+7,{width:colW-16,align:'center',characterSpacing:.35});
     doc.fillColor(ink).font('Helvetica-Bold').fontSize(9).text(String(item.value||'No disponible'),x+8,y+21,{width:colW-16,align:'center',lineGap:1});
    });
-   doc.y+=rowH+7;
+   doc.y=rowY+rowH+7;
   }
  }
  function signaturePair(leftLabel,rightLabel){
