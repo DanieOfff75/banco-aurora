@@ -422,7 +422,7 @@ app.get('/api/staff/access-recovery/:id/office.pdf',auth,role('staff'),guardPass
  header('ATENCIÓN AL CLIENTE','SOLICITUD FORMAL DE RECUPERACIÓN DE ACCESO',1);
  doc.fillColor(muted).font('Helvetica').fontSize(8).text('Fecha de emisión: '+new Date(row.created_at).toLocaleString('es-MX',{dateStyle:'long',timeStyle:'short'}),{align:'right'});
  doc.moveDown(.65);doc.fillColor(navy).font('Helvetica-Bold').fontSize(9.5).text('A LA GERENCIA DE ATENCIÓN Y SEGURIDAD DE BANCO AURORA');
- doc.fillColor(ink).font('Helvetica').fontSize(9).text('Presente.',{});
+ doc.fillColor(ink).font('Helvetica').fontSize(9).text('Presente.');
  doc.moveDown(.45);
  paragraph('Por medio del presente, la persona titular solicita formalmente la recuperación del acceso a su cuenta dentro del entorno digital de Banco Aurora, mediante el procedimiento interno de identificación, revisión documental y autorización de sucursal.');
  doc.fillColor(teal).font('Helvetica-Bold').fontSize(7.5).text('ASUNTO',{characterSpacing:.6});
@@ -441,7 +441,7 @@ app.get('/api/staff/access-recovery/:id/office.pdf',auth,role('staff'),guardPass
  paragraph('Reconozco que estableceré personalmente una contraseña nueva en el portal seguro mediante un código temporal de un solo uso entregado por separado. La contraseña, el NIP, la Clave Polar y los códigos de autenticación nunca deberán escribirse en este oficio.',{size:8.8});
  const callY=doc.y+2;
  doc.roundedRect(margins.left,callY,width,39,4).fillAndStroke('#F8F5EB','#DCCB9B');
- doc.fillColor('#806B34').font('Helvetica-Bold').fontSize(7.5).text('MEDIDA DE SEGURIDAD',{align:'center'},margins.left+8,callY+7,{width:width-16});
+ doc.fillColor('#806B34').font('Helvetica-Bold').fontSize(7.5).text('MEDIDA DE SEGURIDAD',margins.left+8,callY+7,{width:width-16,align:'center'});
  doc.fillColor(ink).font('Helvetica').fontSize(7.5).text('El código temporal vence en 20 minutos y solo permite iniciar el procedimiento una vez. Este documento no contiene contraseñas ni códigos secretos.',margins.left+12,callY+19,{width:width-24,align:'center'});
  doc.y=callY+48;signaturePair('FIRMA AUTÓGRAFA DEL TITULAR','NOMBRE Y FIRMA DEL OPERADOR DE SUCURSAL');footer(1);
  doc.addPage({size:'A4',margins});
