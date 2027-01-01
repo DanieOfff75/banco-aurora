@@ -164,9 +164,10 @@ body.receipt-open{overflow:hidden}
 .transfer-proof .proof-status{text-align:left;padding:27px 27px 0;margin:0;color:#15755e;font-size:15px}
 .transfer-proof .proof-hero{text-align:left;margin:0;padding:14px 27px 24px;color:#114f51;font-size:38px}
 .transfer-proof .proof-rows{padding:0 27px 26px}
-.transfer-proof .proof-row{padding:15px 0;border-bottom:1px solid #e7eef1;font-size:12px}
-.transfer-proof .proof-row span{color:#7c8d98}
-.transfer-proof .proof-row strong{color:#193d4e}
+.transfer-proof .proof-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.transfer-proof .proof-table th,.transfer-proof .proof-table td{padding:14px 12px;border:1px solid #e2e9ed;vertical-align:middle;text-align:center;overflow-wrap:anywhere}
+.transfer-proof .proof-table th{width:36%;background:#f0f4f6;color:#637985;font-size:10px;font-weight:800;letter-spacing:.035em}
+.transfer-proof .proof-table td{background:#fff;color:#193d4e;font-size:11px;font-weight:700}
 .transfer-proof .proof-footer{padding:18px 27px;margin:0;background:#f2f7f9;color:#617987;text-align:left;font-size:10px}
 @media(max-width:750px){.transfer-proof .proof-brand{font-size:19px;padding:24px 18px 11px}.transfer-proof .proof-category{padding:0 18px 23px}.transfer-proof .proof-status{padding:22px 18px 0}.transfer-proof .proof-hero{padding:12px 18px 18px;font-size:31px}.transfer-proof .proof-rows{padding:0 18px 18px}.transfer-proof .proof-footer{padding:16px 18px}}
 
@@ -325,37 +326,37 @@ html[data-theme="light"] .product-mini-badge{color:#205b50}
  padding:12px 17px;background:#0d1929eb;border-bottom:1px solid #548b8c60;backdrop-filter:blur(15px)}
 .contract-actions-title{font-size:12px;font-weight:800;letter-spacing:.08em;color:#d5faf1;margin-right:auto}
 .contract-document{padding:18px;background:#192638;max-height:none}
-.contract-document .aurora-contract-paper{max-width:790px;margin:auto;background:#fff;color:#1b2e41;
- box-shadow:0 15px 60px #0003;font-family:Georgia,'Times New Roman',serif}
-.contract-document .contract-cover{padding:74px 46px;min-height:550px;display:flex;flex-direction:column;justify-content:center;
- background:linear-gradient(130deg,#071323,#153f4b,#242c58);color:#fff}
-.contract-document .contract-brand{font:800 23px Arial,sans-serif;letter-spacing:.2em}
-.contract-document .contract-top-label{font:12px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#b6e8d9}
-.contract-document .contract-cover h1{font:700 36px Georgia,serif;line-height:1.16;margin:50px 0 16px}
-.contract-document .contract-cover-sub{font:18px Georgia,serif;color:#c6ebed}
-.contract-document .contract-folio{font:bold 13px Arial,sans-serif;margin-top:60px;padding-top:20px;border-top:1px solid #b8eadb66}
-.contract-document .contract-warning{border:1px solid #c9e9d47f;color:#d7f6e5;padding:14px;font:11px Arial,sans-serif;letter-spacing:.05em;margin-top:30px}
-.contract-document .contract-main{padding:42px}
-.contract-document .contract-kicker{font:700 11px Arial,sans-serif;color:#007a72;letter-spacing:.17em}
-.contract-document .contract-lead h2,.contract-document .contract-terms-title{color:#173f50;font-size:25px;margin:18px 0 12px}
-.contract-document .contract-lead p,.contract-document .contract-chapter p{font-size:13px;line-height:1.75;text-align:justify}
-.contract-document .aurora-contract-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px;margin:22px 0}
-.contract-document .aurora-contract-detail{border-bottom:1px solid #d8e3e8;padding:9px 0;overflow-wrap:anywhere}
-.contract-document .aurora-contract-detail dt{font:10px Arial,sans-serif;color:#69808c;text-transform:uppercase;letter-spacing:.05em}
-.contract-document .aurora-contract-detail dd{margin:6px 0 0;font:600 12px Arial,sans-serif;color:#173f4a}
-.contract-document .contract-important{padding:16px;border-left:4px solid #0ca891;background:#eef8f7;margin:22px 0}
-.contract-document .contract-important strong{font:700 13px Arial,sans-serif;color:#165a54}
-.contract-document .contract-important p{font-size:12px;line-height:1.6;margin:8px 0}
-.contract-document .contract-terms-title{padding-top:30px}
-.contract-document .contract-chapter{margin:28px 0 20px}
-.contract-document .contract-chapter h3{font:700 16px Arial,sans-serif;color:#174f54;padding:10px 0;border-bottom:2px solid #8fd0c5}
-.contract-document .contract-clause{margin:18px 0}
-.contract-document .contract-clause h4{font:700 13px Arial,sans-serif;color:#132d3f;margin:0 0 6px}
-.contract-document .contract-clause p{margin:0;color:#263b47}
-.contract-document .contract-signatures{display:flex;gap:30px;margin:50px 0}
-.contract-document .contract-signatures>div{border-top:1px solid #5f8792;padding-top:14px;flex:1;font:10px Arial,sans-serif;line-height:1.7;color:#617e89}
-.contract-document .contract-signatures strong{color:#1c4651}
-.contract-document .contract-end{margin:45px 0 10px;text-align:center;color:#607786;font:10px Arial,sans-serif}
+.contract-document .aurora-contract-paper{max-width:790px;margin:auto;background:#fff;color:#1b2e41;box-shadow:0 15px 60px #0003;font-family:Georgia,'Times New Roman',serif}
+.contract-document .contract-cover{position:relative;overflow:hidden;padding:74px 46px;min-height:550px;display:flex;flex-direction:column;justify-content:center;text-align:center;background:linear-gradient(145deg,#10283b,#16484c 58%,#24395a);color:#fff}
+.contract-document .contract-cover:before{content:"";position:absolute;inset:18px;border:1px solid #d4af3777;pointer-events:none}
+.contract-document .contract-brand{font:800 20px Arial,sans-serif;letter-spacing:.2em;color:#e6d2a9}
+.contract-document .contract-top-label{font:10px Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#c5d9d7;margin-top:28px}
+.contract-document .contract-cover h1{font:700 34px/1.22 Georgia,serif;letter-spacing:.02em;margin:48px 0 16px}
+.contract-document .contract-cover-sub{font:16px Georgia,serif;color:#d7e7e4}
+.contract-document .contract-folio{font:bold 12px Arial,sans-serif;letter-spacing:.12em;text-align:center;margin:54px auto 0;padding:16px 26px;border-top:1px solid #d4af37;border-bottom:1px solid #d4af37;color:#f2dfb4}
+.contract-document .contract-warning{max-width:570px;margin:28px auto 0;border:1px solid #d4af3777;color:#e4eeea;padding:14px 18px;font:10px/1.55 Arial,sans-serif;text-align:center}
+.contract-document .contract-main{padding:38px 44px}
+.contract-document .contract-kicker{display:block;font:700 10px Arial,sans-serif;color:#087c78;letter-spacing:.18em;text-align:center}
+.contract-document .contract-lead h2,.contract-document .contract-terms-title{color:#173b50;font:bold 24px Georgia,serif;text-align:center;margin:18px 0 12px}
+.contract-document .contract-lead p,.contract-document .contract-chapter p{font-size:12px;line-height:1.7;text-align:justify;color:#354858}
+.contract-document .aurora-contract-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin:22px 0 26px;border:1px solid #d5dfe3}
+.contract-document .aurora-contract-detail{min-width:0;min-height:70px;border-bottom:1px solid #e0e7e9;padding:12px 14px;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center}
+.contract-document .aurora-contract-detail:nth-child(odd){border-right:1px solid #e0e7e9}
+.contract-document .aurora-contract-detail dt{font:700 9px Arial,sans-serif;color:#607681;text-transform:uppercase;letter-spacing:.07em;text-align:center}
+.contract-document .aurora-contract-detail dd{margin:7px 0 0;font:600 12px/1.45 Arial,sans-serif;color:#173b50;text-align:center;overflow-wrap:anywhere}
+.contract-document .contract-important{padding:17px 20px;border:1px solid #c6dcd7;border-left:4px solid #0c8980;background:#f1f7f5;margin:24px 0}
+.contract-document .contract-important strong{display:block;font:700 11px Arial,sans-serif;color:#165a54;text-align:center;letter-spacing:.08em;text-transform:uppercase}
+.contract-document .contract-important p{font-size:11px;line-height:1.6;margin:8px 0 0;text-align:justify;color:#455d64}
+.contract-document .contract-terms-title{padding-top:28px;margin-top:35px;border-top:2px solid #d4af37}
+.contract-document .contract-chapter{margin:28px 0 24px}
+.contract-document .contract-chapter h3{font:700 13px Arial,sans-serif;color:#174f54;text-align:center;letter-spacing:.08em;padding:13px 15px;background:#eef4f3;border-top:1px solid #cbdedb;border-bottom:1px solid #8fbcb5}
+.contract-document .contract-clause{margin:18px 3px 22px}
+.contract-document .contract-clause h4{font:700 11px Arial,sans-serif;color:#173b50;margin:0 0 7px}
+.contract-document .contract-clause p{margin:0;color:#354858}
+.contract-document .contract-signatures{display:flex;gap:28px;margin:44px 4px 34px}
+.contract-document .contract-signatures>div{border-top:1px solid #58727d;padding:14px 8px 0;flex:1;text-align:center;font:9px/1.7 Arial,sans-serif;color:#617783}
+.contract-document .contract-signatures strong{display:block;margin-top:5px;color:#1c4651}
+.contract-document .contract-end{margin:34px 0 10px;padding-top:16px;border-top:1px solid #d9e1e5;text-align:center;color:#607786;font:9px Arial,sans-serif;letter-spacing:.06em}
 .contract-accept{background:#14263a;padding:25px;border-top:1px solid #477e85}
 .contract-accept h3{color:#ddf4ef}.contract-accept p{font-size:12px;color:#b1cad5}
 .contract-accept label{display:block;font-size:12px;margin:14px 0;color:#d1e8eb}
