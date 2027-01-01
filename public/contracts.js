@@ -42,48 +42,52 @@ function documentHtml(d){
  '</article>';
 }
 const printStyle=`
-@page{size:A4;margin:13mm 14mm}
+@page{size:A4;margin:16mm 17mm 18mm}
 *{box-sizing:border-box}
-html,body{margin:0;background:white;color:#1b2e41;font-family:Georgia,"Times New Roman",serif}
-.aurora-contract-paper{max-width:210mm;margin:auto}
-.contract-cover{min-height:235mm;padding:32mm 19mm;background:linear-gradient(135deg,#071323,#153f4b,#242c58);color:white;display:flex;flex-direction:column;justify-content:center;page-break-after:always;position:relative}
-.contract-brand{font:800 23px Arial,sans-serif;letter-spacing:.21em}
-.contract-top-label{font:13px Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#b6e8d9}
-.contract-cover h1{font:bold 38px Georgia,serif;line-height:1.22;margin:50px 0 20px}
-.contract-cover-sub{font:18px Georgia,serif;color:#c6ebed}
-.contract-folio{font:bold 14px Arial,sans-serif;margin-top:70px;padding-top:20px;border-top:1px solid #b8eadb66}
-.contract-warning{border:1px solid #c9e9d47f;color:#d7f6e5;padding:12px;font:11px Arial,sans-serif;letter-spacing:.07em;margin-top:28px}
-.contract-main{padding:5mm}
-.contract-kicker{font:700 11px Arial,sans-serif;color:#007a72;letter-spacing:.17em}
-.contract-lead h2,.contract-terms-title{color:#173f50;font-size:26px;margin:18px 0 12px}
-.contract-lead p,.contract-chapter p{font-size:12.5px;line-height:1.68;text-align:justify}
-.aurora-contract-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;margin:24px 0}
-.aurora-contract-detail{border-bottom:1px solid #d8e3e8;padding:8px 0;overflow-wrap:anywhere}
-.aurora-contract-detail dt{font:10px Arial,sans-serif;color:#69808c;text-transform:uppercase;letter-spacing:.05em}
-.aurora-contract-detail dd{margin:6px 0 0;font:600 12px Arial,sans-serif;color:#173f4a}
-.contract-important{padding:14px;border-left:4px solid #0ca891;background:#eef8f7;margin:20px 0}
-.contract-important strong{font:bold 13px Arial,sans-serif;color:#165a54}
-.contract-important p{font-size:11px;line-height:1.6;margin:8px 0}
-.contract-terms-title{padding-top:24px;page-break-before:always}
-.contract-chapter{margin:26px 0 20px}
-.contract-chapter h3{font:bold 16px Arial,sans-serif;color:#174f54;padding:10px 0;border-bottom:2px solid #8fd0c5;page-break-after:avoid}
-.contract-clause{margin:18px 0;break-inside:avoid-page;page-break-inside:avoid}
-.contract-clause h4{font:bold 12.5px Arial,sans-serif;color:#132d3f;margin:0 0 5px}
-.contract-clause p{margin:0;color:#263b47}
-.contract-signatures{display:flex;gap:30px;margin:48px 0;page-break-inside:avoid}
-.contract-signatures>div{border-top:1px solid #5f8792;padding-top:14px;flex:1;font:10px Arial,sans-serif;line-height:1.7;color:#617e89}
-.contract-signatures strong{color:#1c4651}
-.contract-end{margin:35px 0;text-align:center;color:#607786;font:10px Arial,sans-serif}
-.aurora-account-credential{max-width:440px;margin:18px auto;padding:20px;border:1px solid #d4af37;border-radius:12px;background:#102a43;color:#fff;break-inside:avoid;page-break-inside:avoid}
-.aurora-account-credential-brand{font:800 12px Arial,sans-serif;letter-spacing:.14em;color:#d4af37}
-.aurora-account-credential-brand span{display:block;margin-top:5px;color:#b8c7d9;font-size:8px;letter-spacing:.18em}
-.aurora-account-credential h2{margin:22px 0 5px;font:700 18px Arial,sans-serif;color:#fff}
-.aurora-account-credential p{margin:0;color:#d4af37;font:11px Arial,sans-serif}
-.aurora-account-credential svg{display:block;width:100%;height:auto;margin:15px 0 8px;padding:8px;background:#fff;border-radius:4px}
-.aurora-account-credential strong{display:block;text-align:center;color:#fff;font:700 11px monospace}
-.aurora-account-credential small{display:block;margin-top:12px;text-align:center;color:#b8c7d9;font:9px Arial,sans-serif}
+html,body{margin:0;background:#fff;color:#243746;font-family:Georgia,"Times New Roman",serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.aurora-contract-paper{width:100%;max-width:176mm;margin:0 auto}
+.contract-cover{min-height:258mm;padding:27mm 22mm 24mm;background:linear-gradient(145deg,#10283b 0%,#16484c 58%,#24395a 100%);color:#fff;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden;page-break-after:always;break-after:page}
+.contract-cover:before{content:"";position:absolute;inset:10mm;border:1px solid #d4af3777;pointer-events:none}
+.contract-cover:after{content:"";position:absolute;left:22mm;right:22mm;top:19mm;height:3px;background:#d4af37}
+.contract-brand{font:800 18px Arial,sans-serif;letter-spacing:.22em;color:#e6d2a9;text-align:center}
+.contract-top-label{font:9px Arial,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#c5d9d7;text-align:center;margin:10mm 0 0}
+.contract-cover h1{font:bold 32px/1.28 Georgia,serif;text-align:center;margin:27mm 0 7mm;letter-spacing:.025em}
+.contract-cover-sub{font:15px Georgia,serif;color:#d7e7e4;text-align:center}
+.contract-folio{font:bold 11px Arial,sans-serif;letter-spacing:.12em;text-align:center;margin:26mm auto 0;padding:5mm 10mm;border-top:1px solid #d4af37;border-bottom:1px solid #d4af37;color:#f2dfb4}
+.contract-warning{max-width:125mm;margin:15mm auto 0;border:1px solid #d4af3777;color:#e4eeea;padding:5mm 7mm;font:9px/1.55 Arial,sans-serif;text-align:center}
+.contract-main{padding:0}
+.contract-kicker{display:block;font:700 9px Arial,sans-serif;color:#087c78;letter-spacing:.18em;text-align:center}
+.contract-lead h2,.contract-terms-title{color:#173b50;font:bold 21px Georgia,serif;text-align:center;margin:5mm 0 3mm}
+.contract-lead p,.contract-chapter p{font-size:10.5px;line-height:1.65;text-align:justify;color:#354858}
+.aurora-contract-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10mm;margin:8mm 0 9mm;border:1px solid #d5dfe3}
+.aurora-contract-detail{min-width:0;border-bottom:1px solid #e0e7e9;padding:3.2mm 4mm;overflow-wrap:anywhere;display:flex;flex-direction:column;justify-content:center;min-height:17mm}
+.aurora-contract-detail:nth-child(odd){border-right:1px solid #e0e7e9}
+.aurora-contract-detail dt{font:700 7.5px Arial,sans-serif;color:#607681;text-transform:uppercase;letter-spacing:.08em;text-align:center}
+.aurora-contract-detail dd{margin:2mm 0 0;font:10px Arial,sans-serif;color:#173b50;text-align:center;line-height:1.4;overflow-wrap:anywhere}
+.contract-important{padding:5mm 7mm;border:1px solid #c6dcd7;border-left:4px solid #0c8980;background:#f1f7f5;margin:8mm 0}
+.contract-important strong{display:block;font:bold 10px Arial,sans-serif;color:#165a54;text-align:center;letter-spacing:.08em;text-transform:uppercase}
+.contract-important p{font-size:9px;line-height:1.55;margin:2mm 0 0;text-align:justify;color:#455d64}
+.contract-terms-title{padding-top:8mm;margin-top:12mm;border-top:2px solid #d4af37;page-break-before:always;break-before:page}
+.contract-chapter{margin:9mm 0 7mm}
+.contract-chapter h3{font:bold 11px Arial,sans-serif;color:#174f54;text-align:center;letter-spacing:.09em;padding:4mm 5mm;background:#eef4f3;border-top:1px solid #cbdedb;border-bottom:1px solid #8fbcb5;page-break-after:avoid;break-after:avoid}
+.contract-clause{margin:5mm 2mm 6mm;break-inside:avoid-page;page-break-inside:avoid}
+.contract-clause h4{font:bold 9.5px Arial,sans-serif;color:#173b50;margin:0 0 2mm}
+.contract-clause p{margin:0;font-size:9.5px;line-height:1.58}
+.contract-signatures{display:flex;gap:15mm;margin:16mm 2mm 10mm;page-break-inside:avoid;break-inside:avoid}
+.contract-signatures>div{border-top:1px solid #58727d;padding:4mm 2mm 0;flex:1;text-align:center;font:8px/1.6 Arial,sans-serif;color:#617783}
+.contract-signatures strong{display:block;margin-top:2mm;color:#1c4651;font-size:9px}
+.contract-end{margin:10mm 0 0;padding-top:4mm;border-top:1px solid #d9e1e5;text-align:center;color:#607786;font:8px Arial,sans-serif;letter-spacing:.06em}
+.aurora-account-credential{max-width:115mm;margin:8mm auto;padding:8mm;border:1px solid #d4af37;background:#102a43;color:#fff;break-inside:avoid;page-break-inside:avoid;text-align:center}
+.aurora-account-credential-brand{font:800 10px Arial,sans-serif;letter-spacing:.14em;color:#d4af37}
+.aurora-account-credential-brand span{display:block;margin-top:2mm;color:#b8c7d9;font-size:7px;letter-spacing:.18em}
+.aurora-account-credential h2{margin:7mm 0 2mm;font:700 15px Arial,sans-serif;color:#fff}
+.aurora-account-credential p{margin:0;color:#d4af37;font:9px Arial,sans-serif}
+.aurora-account-credential svg{display:block;width:80%;height:auto;margin:5mm auto;padding:3mm;background:#fff;border-radius:2px}
+.aurora-account-credential strong{display:block;text-align:center;color:#fff;font:700 10px monospace}
+.aurora-account-credential small{display:block;margin-top:4mm;text-align:center;color:#b8c7d9;font:7px/1.5 Arial,sans-serif}
+@media screen{body{background:#e9eef1;padding:12mm 0}.aurora-contract-paper{background:#fff;box-shadow:0 8px 34px #102a4320}.contract-cover{min-height:245mm}}
+@media print{.aurora-contract-paper{max-width:none}.contract-cover{min-height:255mm}.contract-chapter h3,.contract-important,.aurora-account-credential{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 
-`;
 function printContract(){
  if(!current)return;
  const page='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contrato '+esc(current.folio)+'</title><style>'+printStyle+'</style></head><body>'+documentHtml(current)+'</body></html>';
