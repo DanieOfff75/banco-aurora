@@ -40,7 +40,7 @@ function printHtml(r){
  .brand{font-weight:800;letter-spacing:.19em;font-size:23px}
  h1{font-size:26px;letter-spacing:-.04em;margin:36px 40px 10px}
  h2{font-size:44px;color:#165f5d;margin:0 40px 25px}
- .content{padding:0 40px 34px}.line{padding:15px 0;border-bottom:1px solid #e2ecf0;display:flex;justify-content:space-between;gap:18px}
+ .content{padding:0 40px 34px}.receipt-table{width:100%;border-collapse:collapse;table-layout:fixed;margin:0}.receipt-table th,.receipt-table td{padding:13px 15px;border:1px solid #dce5e9;vertical-align:middle;text-align:center;overflow-wrap:anywhere}.receipt-table th{width:35%;background:#f0f4f5;color:#526b78;font-size:11px;font-weight:700;letter-spacing:.04em}.receipt-table td{color:#1b3644;font-size:12px;font-weight:600}.line{padding:15px 0;border-bottom:1px solid #e2ecf0;display:flex;justify-content:space-between;gap:18px}
  .line span{color:#6d808f}.line b{text-align:right;overflow-wrap:anywhere}
  footer{padding:25px 40px;background:#f5f8fb;color:#617889;font-size:12px;text-align:center}
  @media print{body{background:white}main{box-shadow:none;margin:0;max-width:none}}
@@ -53,7 +53,7 @@ function printHtml(r){
  </style></head><body><main><div class="head"><div class="brand">✦ BANCO AURORA</div>
  <div class="sim">OPERACIONES VIRTUALES · ENTORNO DE SIMULACIÓN</div></div>
  <h1>✓ ${esc(title)} EXITOSO</h1><h2>${esc(fmtMoney(r.amount))}</h2>
- <div class="content">${dataRows(r).filter(x=>x[0]!=='Importe').map(([l,v])=>`<div class="line"><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join('')}</div>
+ <div class="content"><table class="receipt-table"><tbody>${dataRows(r).filter(x=>x[0]!=='Importe').map(([l,v])=>`<tr><th scope="row">${esc(l)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>
  <footer>Conserva tu referencia para consultas posteriores.<div class="ref">${esc(r.reference)}</div>
  <p>No representa movimiento de fondos reales ni operación SPEI.</p></footer></main>
  <button onclick="window.print()">Imprimir / Guardar como PDF</button></body></html>`;
