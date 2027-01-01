@@ -419,16 +419,16 @@ app.get('/api/staff/access-recovery/:id/office.pdf',auth,role('staff'),guardPass
  // Página 2
  doc.addPage({size:'A4',margin:0});header('CONSTANCIA DE REVISIÓN Y VALIDACIÓN',2);
  paragraph('Esta hoja complementa la solicitud de recuperación. El personal de sucursal verificará que el documento firmado corresponda al folio abierto y que la evidencia se encuentre íntegra, legible y asociada al titular correcto.',L,151,CW,34,{size:8.6,min:7.6});
- section('IV. Lista de verificación documental',198);
+ section('IV. Lista de verificación documental',188);
  const checks=['Identidad del titular contrastada con el expediente registrado.','Cuenta localizada y estado operativo confirmado.','Firma del titular presente y legible.','Folio del oficio coincide con el folio electrónico.','Evidencia digital cargada y asociada al expediente.','Autorización del operador realizada con su autenticador.'];
- checks.forEach((v,i)=>{const y=225+i*33;doc.roundedRect(L+2,y,10,10,1).lineWidth(.75).stroke('#8A9AA3');paragraph(v,L+22,y-1,CW-24,21,{size:8.1,min:7.4,align:'left'});doc.moveTo(L+22,y+25).lineTo(W-R,y+25).lineWidth(.35).stroke(border);});
- section('V. Resultado de la revisión',443);
- const gap=9,bw=(CW-gap*2)/3;['APROBADO','RECHAZADO','PENDIENTE'].forEach((v,i)=>{const x=L+i*(bw+gap);doc.roundedRect(x,468,bw,31,4).fillAndStroke(pale,border);fit('[   ] '+v,x+5,478,bw-10,12,{font:'Helvetica-Bold',size:7.5,min:7.1,align:'center',color:navy});});
- grid([{label:'Fecha y hora de revisión',value:'________________________'},{label:'Nombre del operador',value:'________________________'},{label:'Identificador de sucursal',value:'________________________'}],514);
- section('VI. Observaciones del operador',645);doc.roundedRect(L,669,CW,54,4).fillAndStroke(white,border);doc.moveTo(L+10,687).lineTo(W-R-10,687).lineWidth(.4).stroke(border);doc.moveTo(L+10,705).lineTo(W-R-10,705).lineWidth(.4).stroke(border);
- section('VII. Registro electrónico y custodia',737);
- paragraph('El sistema conservará el folio, la huella SHA-256 de la evidencia, el estado del trámite, la fecha de autorización y el identificador del operador. La evidencia se almacena con acceso restringido y no se publica.',L,759,CW,25,{size:7.1,min:6.8});
- signatures(788,'REVISIÓN DOCUMENTAL','AUTORIZACIÓN DE SUCURSAL');footer(2);doc.end();
+ checks.forEach((v,i)=>{const y=214+i*29;doc.roundedRect(L+2,y,10,10,1).lineWidth(.75).stroke('#8A9AA3');paragraph(v,L+22,y-1,CW-24,21,{size:8.1,min:7.4,align:'left'});doc.moveTo(L+22,y+25).lineTo(W-R,y+25).lineWidth(.35).stroke(border);});
+ section('V. Resultado de la revisión',400);
+ const gap=9,bw=(CW-gap*2)/3;['APROBADO','RECHAZADO','PENDIENTE'].forEach((v,i)=>{const x=L+i*(bw+gap);doc.roundedRect(x,425,bw,31,4).fillAndStroke(pale,border);fit('[   ] '+v,x+5,435,bw-10,12,{font:'Helvetica-Bold',size:7.5,min:7.1,align:'center',color:navy});});
+ grid([{label:'Fecha y hora de revisión',value:'________________________'},{label:'Nombre del operador',value:'________________________'},{label:'Identificador de sucursal',value:'________________________'}],470);
+ section('VI. Observaciones del operador',596);doc.roundedRect(L,620,CW,54,4).fillAndStroke(white,border);doc.moveTo(L+10,638).lineTo(W-R-10,638).lineWidth(.4).stroke(border);doc.moveTo(L+10,656).lineTo(W-R-10,656).lineWidth(.4).stroke(border);
+ section('VII. Registro electrónico y custodia',690);
+ paragraph('El sistema conservará el folio, la huella SHA-256 de la evidencia, el estado del trámite, la fecha de autorización y el identificador del operador. La evidencia se almacena con acceso restringido y no se publica.',L,713,CW,28,{size:7.1,min:6.8});
+ signatures(766,'REVISIÓN DOCUMENTAL','AUTORIZACIÓN DE SUCURSAL');footer(2);doc.end();
  }catch(e){err(res,e);}});
 app.post('/api/recover-access',throttle,async(req,res)=>{try{
  const token=String(req.body?.token||''),password=req.body?.newPassword;
