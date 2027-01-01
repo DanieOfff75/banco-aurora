@@ -26,6 +26,7 @@ function startup(path='/'){
  const document={
   documentElement:{dataset:{theme:'dark'}},
   querySelector(s){return node(s[0]==='#'?s.slice(1):s)},
+  getElementById(id){return node(id)},
   querySelectorAll(s){return s==='.staff-tab'?tabs:s==='.staff-panel'?panels:s==='.view'?views:[]},
   addEventListener(){},createElement(){return node('new')}
  };
