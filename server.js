@@ -367,10 +367,10 @@ app.post('/api/staff/access-recovery/:id/reject',auth,role('staff'),guardPasswor
 app.get('/api/staff/access-recovery/:id/office.pdf',auth,role('staff'),guardPassword,async(req,res)=>{try{
  const id=String(req.params.id||'');
  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))fail('Folio de trámite inválido',422);
- const found=await pool.query(\`SELECT ar.id,ar.folio,ar.reason,ar.status,ar.created_at,c.legal_name,c.contact_email,a.account_no,a.branch_account_no FROM access_recovery_requests ar JOIN customers c ON c.id=ar.customer_id JOIN accounts a ON a.id=ar.account_id WHERE ar.id=$1 LIMIT 1\`,[id]);
+ const found=await pool.query(`SELECT ar.id,ar.folio,ar.reason,ar.status,ar.created_at,c.legal_name,c.contact_email,a.account_no,a.branch_account_no FROM access_recovery_requests ar JOIN customers c ON c.id=ar.customer_id JOIN accounts a ON a.id=ar.account_id WHERE ar.id=$1 LIMIT 1`,[id]);
  const row=found.rows[0];if(!row)fail('Trámite de recuperación no encontrado',404);
  const doc=new PDFDocument({size:'A4',margin:0,info:{Title:'Oficio de recuperación '+row.folio,Author:'Banco Aurora · Simulador',Subject:'Solicitud de recuperación de acceso'}});
- res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition',\`attachment; filename="Oficio-\${row.folio}.pdf"\`);res.setHeader('Cache-Control','no-store, private');res.setHeader('X-Content-Type-Options','nosniff');doc.pipe(res);
+ res.setHeader('Content-Type','application/pdf');res.setHeader('Content-Disposition',`attachment; filename="Oficio-${row.folio}.pdf"`);res.setHeader('Cache-Control','no-store, private');res.setHeader('X-Content-Type-Options','nosniff');doc.pipe(res);
  const navy='#17334A',teal='#167B78',gold='#B69A50',muted='#667987',border='#D5DDE3',ink='#243746',pale='#F3F7F8',white='#FFFFFF';
  const W=doc.page.width,L=54,R=54,CW=W-L-R;
  function fit(value,x,y,w,h,o={}){
